@@ -4,7 +4,12 @@ const LOCAL = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d{1,5})?([/?#].*)?$/i;
 const HOSTLIKE = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d{1,5})?([/?#]\S*)?$/i; // real-looking domain with a TLD
 const IPV4 = /^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?([/?#]\S*)?$/;
 
-function isLocalHttp(u) { return /^http:\/\/(localhost|127\.|\[::1\])/i.test(u); }
+// True only when the URL's real host (parsed, not pattern-matched) is this machine.
+// `http://localhost.evil.com`, `http://127.evil.com` and `http://localhost@evil.com` are NOT local.
+function isLocalHttp(u) {
+  let h; try { const p = new URL(u); if (p.protocol !== 'http:') return false; h = p.hostname.toLowerCase(); } catch { return false; }
+  return h === 'localhost' || h === '[::1]' || /^127(\.\d{1,3}){3}$/.test(h) && h.split('.').every(n => Number(n) <= 255);
+}
 
 function normalize(input) {
   input = String(input == null ? '' : input).trim();
@@ -20,4 +25,4 @@ function normalize(input) {
   return SEARCH + encodeURIComponent(input);
 }
 
-module.exports = { normalize, SEARCH };
+module.exports = { normalize, isLocalHttp, SEARCH };

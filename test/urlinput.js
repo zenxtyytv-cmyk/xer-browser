@@ -30,5 +30,13 @@ check('other about: pages are a search', normalize('about:config').startsWith(SE
 check('file: URLs still work', normalize('file:///tmp/a.html') === 'file:///tmp/a.html');
 check('surrounding spaces are trimmed', normalize('  example.com  ') === 'https://example.com');
 check('result is never an http URL except local', ['a.com', 'http://a.com', 'x y'].every(s => !/^http:/.test(normalize(s))));
+// v1.8 fix: the "is it local?" test used to look only at the start of the text, so lookalike hosts skipped the HTTPS upgrade.
+check('localhost.evil.com is upgraded to https', normalize('http://localhost.evil.com/x') === 'https://localhost.evil.com/x');
+check('127.evil.com is upgraded to https', normalize('http://127.evil.com') === 'https://127.evil.com');
+check('127.0.0.1.evil.com is upgraded to https', normalize('http://127.0.0.1.evil.com') === 'https://127.0.0.1.evil.com');
+check('localhost@evil.com (userinfo trick) is upgraded', normalize('http://localhost@evil.com') === 'https://localhost@evil.com');
+check('real loopback hosts stay http', normalize('http://localhost') === 'http://localhost' && normalize('http://127.0.0.1:8080/a') === 'http://127.0.0.1:8080/a' && normalize('http://[::1]:3000/') === 'http://[::1]:3000/');
+const { isLocalHttp } = require('../src/main/urlinput');
+check('isLocalHttp: only http loopback', isLocalHttp('http://localhost:1/') && !isLocalHttp('https://localhost/') && !isLocalHttp('http://localhost.evil.com/') && !isLocalHttp('nonsense') && !isLocalHttp('http://127.0.0.999/'));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

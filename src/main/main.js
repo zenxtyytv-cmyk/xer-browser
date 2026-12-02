@@ -102,8 +102,9 @@ function pushTabs() {
   });
 }
 
-const normalize = require('./urlinput').normalize;
+const { normalize, isLocalHttp } = require('./urlinput');
 const pdfx = require('./pdfexport');
+const bm = require('./bookmarks');
 
 function newTab(url, opts = {}) {
   const id = nextId++;
@@ -133,8 +134,8 @@ function newTab(url, opts = {}) {
       `<body style="background:#0b0b10;color:#e8e8f0;font-family:system-ui;display:grid;place-items:center;height:100vh"><div><h2>Can't reach this page</h2><p style="color:#9a9ab0">${String(desc).replace(/</g,'&lt;')}</p><p style="color:#9a9ab0">${String(u).replace(/</g,'&lt;')}</p></div>`));
   });
   wc.on('will-navigate', (e, u) => {
-    if (u.startsWith('http://') && !/^http:\/\/(localhost|127\.)/.test(u)) {
-      e.preventDefault(); wc.loadURL(u.replace('http://', 'https://'));
+    if (/^http:\/\//i.test(u) && !isLocalHttp(u)) {
+      e.preventDefault(); wc.loadURL(u.replace(/^http:/i, 'https:'));
     }
   });
   switchTab(id);
@@ -369,10 +370,48 @@ function setupIpc() {
   ipcMain.handle('bm:list', () => bookmarks);
   ipcMain.handle('bm:toggle', () => {
     const wc = tabs.get(activeId)?.webContents; if (!wc) return false;
-    const url = wc.getURL(); if (url.startsWith('file:') || url.startsWith('data:')) return false;
+    const url = wc.getURL(); if (!bm.isWeb(url)) return false; // only http(s) pages can be bookmarked (not file:, data:, view-source:, devtools:)
     const i = bookmarks.findIndex(b => b.url === url);
     if (i >= 0) bookmarks.splice(i, 1); else bookmarks.push({ url, title: wc.getTitle() });
     store.save('bookmarks', bookmarks); return i < 0;
+  });
+  // v1.8 bookmarks manager. Edits are by URL; import/export use the standard bookmarks HTML file.
+  // XER_TEST_BM_DIR lets automated tests export/import without a file dialog.
+  ipcMain.handle('bm:search', (_, q) => bm.search(bookmarks, q));
+  ipcMain.handle('bm:rename', (_, url, title) => { const ok = bm.rename(bookmarks, url, title); if (ok) store.save('bookmarks', bookmarks); return ok; });
+  ipcMain.handle('bm:remove', (_, url) => { const ok = bm.remove(bookmarks, url); if (ok) store.save('bookmarks', bookmarks); return ok; });
+  ipcMain.handle('bm:export', async () => {
+    try {
+      let dest;
+      if (process.env.XER_TEST_BM_DIR) dest = pathx.join(process.env.XER_TEST_BM_DIR, 'bookmarks.html');
+      else {
+        const { dialog } = require('electron');
+        const r = await dialog.showSaveDialog(win, { title: 'Export bookmarks', defaultPath: pathx.join(app.getPath('downloads'), 'xer-bookmarks.html'), filters: [{ name: 'Bookmarks (HTML)', extensions: ['html'] }] });
+        if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+        dest = r.filePath;
+      }
+      await fsx.promises.writeFile(dest, bm.toHtml(bookmarks));
+      return { ok: true, path: dest, count: bookmarks.length };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('bm:import', async () => {
+    try {
+      let src;
+      if (process.env.XER_TEST_BM_DIR) src = pathx.join(process.env.XER_TEST_BM_DIR, 'import.html');
+      else {
+        const { dialog } = require('electron');
+        const r = await dialog.showOpenDialog(win, { title: 'Import bookmarks', properties: ['openFile'], filters: [{ name: 'Bookmarks (HTML)', extensions: ['html', 'htm'] }] });
+        if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+        src = r.filePaths[0];
+      }
+      const st = await fsx.promises.stat(src);
+      if (st.size > 20 * 1024 * 1024) return { ok: false, error: 'That file is too large to be a bookmarks export.' };
+      const found = bm.parseHtml(await fsx.promises.readFile(src, 'utf8'));
+      if (!found.length) return { ok: false, error: 'No web bookmarks were found in that file.' };
+      const added = bm.merge(bookmarks, found);
+      if (added) store.save('bookmarks', bookmarks);
+      return { ok: true, found: found.length, added };
+    } catch (e) { return { ok: false, error: e.message }; }
   });
   ipcMain.handle('hist:list', () => history.slice(0, 200));
   ipcMain.handle('hist:clear', () => { history = []; store.save('history', history); return true; });
@@ -582,7 +621,7 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
 }
 
 app.whenReady().then(() => {
-  bookmarks = store.load('bookmarks', []); history = store.load('history', []); sitePerms = store.load('perms', {}); downloads.hydrate(store.load('downloads', []));
+  bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = store.load('perms', {}); downloads.hydrate(store.load('downloads', []));
   widgets.init(); localai.init();
   setupPrivacy(); setupIpc();
   if (extBoot) extBoot().catch(e => console.log('[xer] extensions', e.message));
@@ -616,6 +655,7 @@ app.whenReady().then(() => {
       if (i.key === 'j' && !i.shift) { win.webContents.send('toggle-sidebar'); e.preventDefault(); }
       if (i.shift && i.key.toLowerCase() === 'p') { win.webContents.send('shortcut', 'pin'); e.preventDefault(); }
       if (i.shift && i.key.toLowerCase() === 't') { reopenClosedTab(); e.preventDefault(); } // Ctrl+Shift+T
+      if (i.shift && i.key.toLowerCase() === 'o') { win.webContents.send('shortcut', 'bookmarks'); e.preventDefault(); } // Ctrl+Shift+O
       if (i.shift && i.key.toLowerCase() === 'j') { win.webContents.send('shortcut', 'downloads'); e.preventDefault(); } // Ctrl+Shift+J
     }
   });

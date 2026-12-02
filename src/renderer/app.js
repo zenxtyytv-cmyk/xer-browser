@@ -3,9 +3,10 @@ const history = [];
 let activeTabId = null;
 
 let lastGroups = [];
+let lastTabs = [];
 let lastSplit = null;
 xer.on('tabs', ({ tabs, activeId, blocked, groups = [], split = null }) => {
-  activeTabId = activeId;
+  activeTabId = activeId; lastTabs = tabs;
   lastSplit = split;
   const sb = $('splitBtn'); if (sb) { sb.classList.toggle('on', !!split); sb.title = split ? 'Split view on: click for options (Ctrl+Shift+S)' : 'Split view (Ctrl+Shift+S)'; }
   lastGroups = groups;
@@ -274,10 +275,13 @@ async function showPanel(mode) {
   if (panelMode === mode) { $('panel').hidden = true; panelMode = null; return; }
   panelMode = mode; $('panel').hidden = false;
   $('panelTitle').textContent = { history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads' }[mode];
-  $('panelClear').style.display = 'none';
+  $('panelClear').style.display = 'none'; $('panelSearch').style.display = 'none'; $('bmImport').style.display = $('bmExport').style.display = 'none';
   if (mode === 'downloads') { $('panelClear').style.display = ''; renderDownloads(await xer.downloads()); return; }
-  const list = mode === 'history' ? await xer.history() : await xer.bookmarks();
-  if (mode === 'history') $('panelClear').style.display = '';
+  $('panelSearch').style.display = mode === 'bookmarks' ? '' : 'none';
+  $('bmImport').style.display = $('bmExport').style.display = mode === 'bookmarks' ? '' : 'none';
+  if (mode === 'bookmarks') { $('panelSearch').value = ''; renderBookmarks(); return; }
+  const list = await xer.history();
+  $('panelClear').style.display = '';
   $('panelBody').innerHTML = '';
   if (!list.length) $('panelBody').innerHTML = '<div class="item"><small>Nothing here yet.</small></div>';
   list.forEach(h => {
@@ -285,6 +289,31 @@ async function showPanel(mode) {
     const a = document.createElement('div'); a.textContent = h.title || h.url;
     const b = document.createElement('small'); b.textContent = h.url;
     d.append(a, b); d.onclick = () => xer.go(h.url); $('panelBody').append(d);
+  });
+}
+// Bookmarks manager: search, open, rename, delete, import and export.
+async function renderBookmarks(note) {
+  if (panelMode !== 'bookmarks') return;
+  const list = await xer.searchBookmarks($('panelSearch').value);
+  const body = $('panelBody'); body.innerHTML = '';
+  if (note) { const n = document.createElement('div'); n.className = 'item'; const sm = document.createElement('small'); sm.textContent = note; n.append(sm); body.append(n); }
+  if (!list.length) { body.insertAdjacentHTML('beforeend', '<div class="item"><small>' + ($('panelSearch').value ? 'No bookmarks match.' : 'No bookmarks yet. Press Ctrl+D on a page, or Import.') + '</small></div>'); return; }
+  list.forEach(h => {
+    const d = document.createElement('div'); d.className = 'item';
+    const a = document.createElement('div'); a.textContent = h.title || h.url;
+    const b = document.createElement('small'); b.textContent = h.url; b.style.display = 'block';
+    const ren = document.createElement('button'); ren.textContent = 'Rename'; ren.style.marginRight = '6px';
+    const del = document.createElement('button'); del.textContent = 'Delete';
+    ren.onclick = (e) => {
+      e.stopPropagation();
+      const inp = document.createElement('input'); inp.value = h.title || h.url; inp.style.width = '100%';
+      inp.onclick = (ev) => ev.stopPropagation();
+      inp.onkeydown = async (ev) => { if (ev.key === 'Enter') { await xer.renameBookmark(h.url, inp.value); renderBookmarks(); } if (ev.key === 'Escape') renderBookmarks(); };
+      a.replaceChildren(inp); inp.focus(); inp.select();
+    };
+    del.onclick = async (e) => { e.stopPropagation(); await xer.removeBookmark(h.url); renderBookmarks(); const t = lastTabs.find(t => t.id === activeTabId); if (t && t.url === h.url) $('star').textContent = '\u2606'; };
+    const row = document.createElement('div'); row.style.marginTop = '4px'; row.append(ren, del);
+    d.append(a, b, row); d.onclick = () => xer.go(h.url); body.append(d);
   });
 }
 function renderDownloads(list) {
@@ -323,6 +352,10 @@ xer.on('downloads', (list) => {
   $('dlBadge').style.display = active ? '' : 'none';
 });
 $('histBtn').onclick = () => showPanel('history');
+$('bmBtn').onclick = () => showPanel('bookmarks');
+$('panelSearch').addEventListener('input', () => renderBookmarks());
+$('bmExport').onclick = async () => { const r = await xer.exportBookmarks(); if (r.ok) renderBookmarks('Exported ' + r.count + ' bookmarks.'); else if (!r.canceled) renderBookmarks('Export failed: ' + r.error); };
+$('bmImport').onclick = async () => { const r = await xer.importBookmarks(); if (r.ok) renderBookmarks('Imported ' + r.added + ' new of ' + r.found + ' bookmarks.'); else if (!r.canceled) renderBookmarks('Import failed: ' + r.error); };
 $('dlBtn').onclick = () => showPanel('downloads');
 $('panelClose').onclick = () => { $('panel').hidden = true; panelMode = null; };
 $('panelClear').onclick = async () => {
@@ -339,6 +372,7 @@ $('findPrev').onclick = () => xer.find($('findInput').value, false);
 xer.on('shortcut', (s) => {
   if (s === 'bookmark') $('star').click();
   if (s === 'history') $('histBtn').click();
+  if (s === 'bookmarks') $('bmBtn').click();
   if (s === 'downloads') $('dlBtn').click();
   if (s === 'find') { $('findbar').hidden = false; $('findInput').focus(); $('findInput').select(); }
   if (s === 'pin' && activeTabId != null) xer.pinTab(activeTabId);
