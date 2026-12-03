@@ -17,6 +17,7 @@ const { SplitState } = require('./split');
 const { TabOrder } = require('./taborder');
 const readerSafe = require('./readersafe');
 const exts = require('./extensions');
+const sperm = require('./sitepermissions');
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 const fetch = require('cross-fetch');
 const fsx = require('fs');
@@ -102,7 +103,7 @@ function pushTabs() {
   });
 }
 
-const { normalize, isLocalHttp } = require('./urlinput');
+const { normalize, isLocalHttp, upgradeTarget } = require('./urlinput');
 const pdfx = require('./pdfexport');
 const bm = require('./bookmarks');
 
@@ -133,11 +134,10 @@ function newTab(url, opts = {}) {
     if (isMain && code !== -3) wc.loadURL('data:text/html,' + encodeURIComponent(
       `<body style="background:#0b0b10;color:#e8e8f0;font-family:system-ui;display:grid;place-items:center;height:100vh"><div><h2>Can't reach this page</h2><p style="color:#9a9ab0">${String(desc).replace(/</g,'&lt;')}</p><p style="color:#9a9ab0">${String(u).replace(/</g,'&lt;')}</p></div>`));
   });
-  wc.on('will-navigate', (e, u) => {
-    if (/^http:\/\//i.test(u) && !isLocalHttp(u)) {
-      e.preventDefault(); wc.loadURL(u.replace(/^http:/i, 'https:'));
-    }
-  });
+  // HTTPS upgrade for link clicks AND server redirects (an http:// redirect used to slip through will-navigate).
+  const upgradeNav = (e, u) => { const t = upgradeTarget(u); if (t) { e.preventDefault(); wc.loadURL(t); } };
+  wc.on('will-navigate', upgradeNav);
+  wc.on('will-redirect', upgradeNav);
   switchTab(id);
   wc.loadURL((url && normalize(url)) || 'file://' + path.join(__dirname, '../renderer/newtab.html'));
   return id;
@@ -483,6 +483,12 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
     } catch { return false; }
   };
   const guard = (fn) => (e, ...a) => { if (!internal(e)) throw new Error('forbidden'); return fn(...a); };
+  // v1.9 site permissions manager: see, flip or forget each remembered Allow/Block decision.
+  ipcMain.handle('perm:list', guard((q) => sperm.list(sitePerms, q)));
+  ipcMain.handle('perm:set', guard((host, perm, allowed) => { if (sperm.set(sitePerms, String(host), String(perm), allowed === true)) store.save('perms', sitePerms); return sperm.list(sitePerms); }));
+  ipcMain.handle('perm:forget', guard((host, perm) => { if (sperm.forget(sitePerms, String(host), String(perm))) store.save('perms', sitePerms); return sperm.list(sitePerms); }));
+  ipcMain.handle('perm:forgetSite', guard((host) => { if (sperm.forgetSite(sitePerms, String(host))) store.save('perms', sitePerms); return sperm.list(sitePerms); }));
+  ipcMain.handle('perm:reset', guard(() => { sitePerms = {}; store.save('perms', sitePerms); return []; }));
   ipcMain.handle('data:clear', guard(async (req) => {
     const p = cleardata.plan(req), ses = session.fromPartition('persist:xer'), done = [];
     for (const k of p.kinds) {
@@ -614,14 +620,14 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
       const a = v.action, view = tabs.get(tabId);
       if (!view) return { ok: false, error: 'That tab was closed.' };
       if (tabId !== activeId) return { ok: false, error: 'Switch back to the tab this action was proposed for.' };
-      if (a.type === 'navigate') { await view.webContents.loadURL(a.url); return { ok: true }; }
+      if (a.type === 'navigate') { await view.webContents.loadURL(upgradeTarget(a.url) || a.url); return { ok: true }; }
       return await view.webContents.executeJavaScript(actions.pageScript(a));
     } catch (e) { return { ok: false, error: e.message }; }
   });
 }
 
 app.whenReady().then(() => {
-  bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = store.load('perms', {}); downloads.hydrate(store.load('downloads', []));
+  bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = sperm.sanitize(store.load('perms', {})); downloads.hydrate(store.load('downloads', []));
   widgets.init(); localai.init();
   setupPrivacy(); setupIpc();
   if (extBoot) extBoot().catch(e => console.log('[xer] extensions', e.message));

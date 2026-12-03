@@ -38,5 +38,12 @@ check('localhost@evil.com (userinfo trick) is upgraded', normalize('http://local
 check('real loopback hosts stay http', normalize('http://localhost') === 'http://localhost' && normalize('http://127.0.0.1:8080/a') === 'http://127.0.0.1:8080/a' && normalize('http://[::1]:3000/') === 'http://[::1]:3000/');
 const { isLocalHttp } = require('../src/main/urlinput');
 check('isLocalHttp: only http loopback', isLocalHttp('http://localhost:1/') && !isLocalHttp('https://localhost/') && !isLocalHttp('http://localhost.evil.com/') && !isLocalHttp('nonsense') && !isLocalHttp('http://127.0.0.999/'));
+// v1.9 fix: server redirects and Claude page actions used to skip the HTTPS upgrade.
+const { upgradeTarget } = require('../src/main/urlinput');
+check('upgradeTarget upgrades plain http', upgradeTarget('http://example.com/a?b=1#c') === 'https://example.com/a?b=1#c');
+check('upgradeTarget keeps port and path', upgradeTarget('http://example.com:8080/x') === 'https://example.com:8080/x');
+check('upgradeTarget leaves https and loopback alone', upgradeTarget('https://example.com/') === null && upgradeTarget('http://localhost:3000/') === null && upgradeTarget('http://127.0.0.1/') === null);
+check('upgradeTarget upgrades lookalike localhost hosts', upgradeTarget('http://localhost.evil.com/') === 'https://localhost.evil.com/' && upgradeTarget('http://localhost@evil.com/') === 'https://localhost@evil.com/');
+check('upgradeTarget ignores non-http and garbage', upgradeTarget('file:///etc/hosts') === null && upgradeTarget('nonsense') === null && upgradeTarget(undefined) === null);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

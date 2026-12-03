@@ -25,4 +25,13 @@ function normalize(input) {
   return SEARCH + encodeURIComponent(input);
 }
 
-module.exports = { normalize, isLocalHttp, SEARCH };
+// For navigations that bypass the address bar (server redirects, link clicks, Claude page actions):
+// returns the https URL to use instead, or null when the URL needs no upgrade.
+function upgradeTarget(u) {
+  let p; try { p = new URL(String(u)); } catch { return null; }
+  if (p.protocol !== 'http:' || isLocalHttp(u)) return null;
+  p.protocol = 'https:';
+  return p.href;
+}
+
+module.exports = { normalize, isLocalHttp, upgradeTarget, SEARCH };

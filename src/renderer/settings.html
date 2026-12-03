@@ -32,6 +32,12 @@ select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:c
 <div class="row"><select id="cd_range"><option value="hour">Last hour</option><option value="day">Last 24 hours</option><option value="week">Last 7 days</option><option value="all" selected>All time</option></select><button id="cd_go">Clear data</button></div>
 <div id="cd_msg"></div></section>
 
+<section class="w"><h4>Site permissions</h4>
+<small>Sites ask before using your camera, microphone, location or notifications. Your remembered Allow / Block answers are listed here: switch one, forget it (the site will ask again), or forget everything. Nothing is allowed by default.</small>
+<input id="pm_q" placeholder="Search sites or permissions" spellcheck="false">
+<div id="pm_list"></div>
+<div class="row"><button id="pm_reset">Forget all site permissions</button><span id="pm_msg"></span></div></section>
+
 <section class="w"><h4>Extensions</h4>
 <small>Load unpacked Chrome extensions (Manifest V2 or V3). Click Add, pick the folder that contains manifest.json, and review the permissions before confirming. Only add extensions you trust: they can see the pages they have access to. Not every Chrome extension API is supported by Electron.</small>
 <div id="extlist"></div>

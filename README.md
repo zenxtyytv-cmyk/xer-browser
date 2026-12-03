@@ -3,6 +3,7 @@
 A privacy-first browser built on the Chromium engine (via Electron), with Claude as the built-in assistant.
 
 ## Features
+- **Site permissions manager** (Settings > Site permissions): see every site you have allowed or blocked (camera, microphone, location, notifications...), switch a decision, forget one so the site asks again, or forget all. Everything is denied until you say otherwise.
 - **Bookmarks manager** (Ctrl+Shift+O or the bookmark button): search, open, rename and delete bookmarks, and **import / export** the standard bookmarks HTML file, so you can bring your bookmarks from Chrome, Firefox or Edge (and take them back out). Only http(s) links are imported; duplicates are skipped.
 - **Clear browsing data** (Settings): wipe history, cookies and site data, cache, saved permissions and the downloads list, by time range. Proxy passwords are encrypted with the OS keychain.
 - **Save as PDF** (Ctrl+P or the PDF button): save any web page or reader-mode page to a PDF, with backgrounds, page-title file names and no silent overwriting.
@@ -21,7 +22,7 @@ A privacy-first browser built on the Chromium engine (via Electron), with Claude
 - **Awesomebar suggestions**: as you type in the address bar, Xer suggests matches from your local history and bookmarks. Computed on-device; nothing is uploaded.
 - Built-in ad/tracker blocking with a live counter
 - Removed Chromium/Google extras: sync, telemetry, crash reporting, auto-update pings, Translate, FLoC/Topics, Media Router, X-Client-Data header
-- Auto-upgrade HTTP to HTTPS, DNT + GPC headers, cross-origin referrer trimming
+- Auto-upgrade HTTP to HTTPS (typed addresses, link clicks, server redirects and Claude page actions; only loopback stays http), DNT + GPC headers, cross-origin referrer trimming
 - All site permissions (camera, mic, location, notifications) denied by default
 - Claude sidebar (Ctrl+J): chat, optionally reading the current page. API key encrypted via OS keychain.
 - **Claude page actions (with your approval)**: tick "actions" in the sidebar and ask Claude to do something ("fill the search box and press search"). It proposes clicks, typing, scrolling or navigation as cards, and nothing runs until you press **Approve**. Password, card and identity fields are always refused, and only http(s) navigation is allowed. Several steps arrive as one numbered **plan** you approve once: it runs in order, stops at the first failure, can be stopped mid-way, and warns you if it leaves the current site.
@@ -89,7 +90,7 @@ What it cannot do: the frame rate of a cloud-gaming stream is decided by the clo
 ## Roadmap
 Chrome Web Store installer for extensions, broader extension API coverage.
 
-Done: bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle.
+Done: site permissions manager, HTTPS upgrade on redirects, bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle.
 
 ## Extensions
 Open Settings > Extensions > **Add extension from folder** and choose an unpacked Chrome extension (the folder with `manifest.json`, Manifest V2 or V3). Xer lists its sensitive permissions and asks before loading it. Extensions can be disabled or removed at any time and reload on launch. Built on Electron's extension support, so some Chrome APIs are unavailable, and only add extensions you trust.
@@ -122,6 +123,9 @@ xvfb-run -a node test/cleardatalive.js
 node test/claudeapi.js
 node test/bookmarks.js
 xvfb-run -a node test/bookmarkslive.js
+node test/sitepermissions.js
+xvfb-run -a node test/sitepermissionslive.js
+xvfb-run -a node test/redirectlive.js
 ```
 
 ## Shortcuts
@@ -130,6 +134,7 @@ Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen closed tab, Ctrl+Tab next tab,
 ## Open-source credits
 - [Electron](https://github.com/electron/electron) (MIT) and Chromium (BSD)
 - [Ollama](https://github.com/ollama/ollama) (MIT), optional local model backend
+- Site permissions manager and the redirect HTTPS upgrade are original code, no third-party library is used.
 - Bookmark import/export reads and writes the de-facto standard Netscape bookmarks HTML format (the file format used by Chrome, Firefox, Edge and Safari). The code is original to Xer; no third-party library is used.
 - [@ghostery/adblocker-electron](https://github.com/ghostery/adblocker) (MPL-2.0) for ad and tracker filtering
 - [@mozilla/readability](https://github.com/mozilla/readability) (Apache-2.0) for reader mode, the same engine as Firefox's reader view

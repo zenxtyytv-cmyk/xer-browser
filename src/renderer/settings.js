@@ -79,3 +79,22 @@ $('#cd_go').onclick = async () => {
   try { const r = await X.data.clear({ kinds, range: $('#cd_range').value }); msg.className = 'ok'; msg.textContent = 'Cleared: ' + r.cleared.join(', '); }
   catch (x) { msg.className = 'bad'; msg.textContent = x.message.replace(/^Error invoking remote method '[^']+': Error: /, ''); }
 };
+
+// ---- Site permissions ----
+async function drawPerms() {
+  let rows; try { rows = await X.perms.list($('#pm_q').value); } catch { return; }
+  const box = $('#pm_list'); box.innerHTML = '';
+  if (!rows.length) { box.innerHTML = '<small>' + ($('#pm_q').value.trim() ? 'No saved permissions match.' : 'No saved site permissions. Sites will ask when they need one.') + '</small>'; return; }
+  rows.forEach(r => {
+    const d = document.createElement('div'); d.className = 'px';
+    d.innerHTML = '<span>' + esc(r.host) + ' <small style="display:inline">' + esc(r.label) + ' - <b class="' + (r.allowed ? 'ok' : 'bad') + '">' + (r.allowed ? 'Allowed' : 'Blocked') + '</b></small></span><span></span>';
+    const flip = document.createElement('button'); flip.className = 'pm_flip'; flip.textContent = r.allowed ? 'Block' : 'Allow';
+    flip.onclick = async () => { await X.perms.set(r.host, r.perm, !r.allowed); drawPerms(); };
+    const del = document.createElement('button'); del.className = 'pm_forget'; del.textContent = 'Forget';
+    del.onclick = async () => { await X.perms.forget(r.host, r.perm); drawPerms(); };
+    d.lastChild.append(flip, ' ', del); box.append(d);
+  });
+}
+$('#pm_q').oninput = drawPerms;
+$('#pm_reset').onclick = async () => { await X.perms.reset(); $('#pm_msg').textContent = 'All saved site permissions forgotten.'; drawPerms(); };
+drawPerms();

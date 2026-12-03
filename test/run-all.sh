@@ -40,6 +40,9 @@ run localai   node test/localai.js
 run claudeapi node test/claudeapi.js
 run bookmarks node test/bookmarks.js
 run bookmarkslive node test/bookmarkslive.js
+run sitepermissions node test/sitepermissions.js
+run sitepermissionslive node test/sitepermissionslive.js
+run redirectlive node test/redirectlive.js
 
 run contrast        node test/contrast.js
 run contrast-chrome node test/contrast-chrome.js
