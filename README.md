@@ -3,6 +3,7 @@
 A privacy-first browser built on the Chromium engine (via Electron), with Claude as the built-in assistant.
 
 ## Features
+- **Per-site zoom** (Ctrl + / Ctrl - / Ctrl 0): Xer remembers the zoom level you pick for each site and applies it again next time, even after a restart. A small percentage pill appears in the toolbar when a site is not at 100% (click it to reset), and Settings > Zoom lists every site with its level so you can reset one or all. Zoom is kept between 33% and 300%.
 - **Site permissions manager** (Settings > Site permissions): see every site you have allowed or blocked (camera, microphone, location, notifications...), switch a decision, forget one so the site asks again, or forget all. Everything is denied until you say otherwise.
 - **Bookmarks manager** (Ctrl+Shift+O or the bookmark button): search, open, rename and delete bookmarks, and **import / export** the standard bookmarks HTML file, so you can bring your bookmarks from Chrome, Firefox or Edge (and take them back out). Only http(s) links are imported; duplicates are skipped.
 - **Clear browsing data** (Settings): wipe history, cookies and site data, cache, saved permissions and the downloads list, by time range. Proxy passwords are encrypted with the OS keychain.
@@ -90,7 +91,7 @@ What it cannot do: the frame rate of a cloud-gaming stream is decided by the clo
 ## Roadmap
 Chrome Web Store installer for extensions, broader extension API coverage.
 
-Done: site permissions manager, HTTPS upgrade on redirects, bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle.
+Done: per-site zoom, site permissions manager, HTTPS upgrade on redirects, bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle.
 
 ## Extensions
 Open Settings > Extensions > **Add extension from folder** and choose an unpacked Chrome extension (the folder with `manifest.json`, Manifest V2 or V3). Xer lists its sensitive permissions and asks before loading it. Extensions can be disabled or removed at any time and reload on launch. Built on Electron's extension support, so some Chrome APIs are unavailable, and only add extensions you trust.
@@ -126,15 +127,17 @@ xvfb-run -a node test/bookmarkslive.js
 node test/sitepermissions.js
 xvfb-run -a node test/sitepermissionslive.js
 xvfb-run -a node test/redirectlive.js
+node test/zoom.js
+xvfb-run -a node test/zoomlive.js
 ```
 
 ## Shortcuts
-Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen closed tab, Ctrl+Tab next tab, Ctrl+L address bar, Ctrl+R reload, Ctrl+D bookmark, Ctrl+F find, Ctrl+P save as PDF, Ctrl+H history, Ctrl+J Claude, Ctrl+Shift+J downloads, Ctrl+Shift+O bookmarks, Ctrl+Shift+G Game Mode, Ctrl+Shift+S split view, Ctrl+Shift+P pin/unpin, Ctrl +/-/0 zoom, F12 devtools. Right-click a tab for pin / reload / duplicate / close. Drag tabs to reorder. Drag the divider between split panes to resize.
+Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen closed tab, Ctrl+Tab next tab, Ctrl+L address bar, Ctrl+R reload, Ctrl+D bookmark, Ctrl+F find, Ctrl+P save as PDF, Ctrl+H history, Ctrl+J Claude, Ctrl+Shift+J downloads, Ctrl+Shift+O bookmarks, Ctrl+Shift+G Game Mode, Ctrl+Shift+S split view, Ctrl+Shift+P pin/unpin, Ctrl +/-/0 zoom (remembered per site), F12 devtools. Right-click a tab for pin / reload / duplicate / close. Drag tabs to reorder. Drag the divider between split panes to resize.
 
 ## Open-source credits
 - [Electron](https://github.com/electron/electron) (MIT) and Chromium (BSD)
 - [Ollama](https://github.com/ollama/ollama) (MIT), optional local model backend
-- Site permissions manager and the redirect HTTPS upgrade are original code, no third-party library is used.
+- Per-site zoom, the site permissions manager and the redirect HTTPS upgrade are original code, no third-party library is used.
 - Bookmark import/export reads and writes the de-facto standard Netscape bookmarks HTML format (the file format used by Chrome, Firefox, Edge and Safari). The code is original to Xer; no third-party library is used.
 - [@ghostery/adblocker-electron](https://github.com/ghostery/adblocker) (MPL-2.0) for ad and tracker filtering
 - [@mozilla/readability](https://github.com/mozilla/readability) (Apache-2.0) for reader mode, the same engine as Firefox's reader view

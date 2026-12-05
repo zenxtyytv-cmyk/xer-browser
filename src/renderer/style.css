@@ -105,3 +105,5 @@ button:hover{background:#34344d}
 .m.act.plan .planstep span{flex:1 1 auto}.m.act.plan .planstep i{color:#9a9ab0;white-space:nowrap}.m.act.plan .planstep i.bad{color:#f88}.m.act.plan .planstep i.dim{color:#666}
 .planwarn{background:#3a2a1a;border:1px solid #6a4a2a;color:#f0c080;border-radius:6px;padding:4px 8px;font-size:12px}
 #panelSearch,.item input{background:#0b0b10;border:1px solid #26263a;color:#fff;border-radius:8px;padding:6px 8px;outline:none;font:inherit}
+
+#zoomPill{font-size:11px;padding:2px 8px;border-radius:10px;min-width:0}

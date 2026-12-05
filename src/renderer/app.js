@@ -449,3 +449,12 @@ if (divider) {
   divider.addEventListener('pointerup', end); divider.addEventListener('pointercancel', end);
   divider.addEventListener('dblclick', () => xer.split.ratio(0.5).catch(() => {}));
 }
+
+// ---- v2.0 per-site zoom pill: shows the zoom of the active site when it is not 100%. Click to reset. ----
+(function () {
+  const pill = $('zoomPill');
+  const show = (pct) => { pill.hidden = !pct || pct === 100; pill.textContent = pct + '%'; };
+  xer.on('zoom:level', (d) => { if (d) show(d.percent); });
+  xer.on('tabs', () => { pill.hidden = true; }); // a tab switch or navigation re-applies that site's level; the pill returns on the next change
+  pill.onclick = () => { xer.zoom(0).catch(() => {}); };
+})();

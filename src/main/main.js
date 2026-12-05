@@ -18,13 +18,14 @@ const { TabOrder } = require('./taborder');
 const readerSafe = require('./readersafe');
 const exts = require('./extensions');
 const sperm = require('./sitepermissions');
+const zoomx = require('./zoom');
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 const fetch = require('cross-fetch');
 const fsx = require('fs');
 const READABILITY_SRC = fsx.readFileSync(require.resolve('@mozilla/readability/Readability.js'), 'utf8');
 const pathx = require('path');
 
-let bookmarks = [], history = [], sitePerms = {};
+let bookmarks = [], history = [], sitePerms = {}, siteZoom = {};
 
 // ---- Disable Chromium/Google telemetry & background services ----
 [
@@ -138,6 +139,9 @@ function newTab(url, opts = {}) {
   const upgradeNav = (e, u) => { const t = upgradeTarget(u); if (t) { e.preventDefault(); wc.loadURL(t); } };
   wc.on('will-navigate', upgradeNav);
   wc.on('will-redirect', upgradeNav);
+  // v2.0: per-site zoom. Chromium resets zoom per page load, so re-apply the level saved for this host.
+  const applyZoom = (_e, u) => { const t = typeof u === 'string' ? u : wc.getURL(); try { wc.setZoomLevel(zoomx.levelFor(siteZoom, t)); } catch {} };
+  wc.on('did-navigate', applyZoom); wc.on('did-navigate-in-page', (e, u, isMain) => { if (isMain !== false) applyZoom(e, u); });
   switchTab(id);
   wc.loadURL((url && normalize(url)) || 'file://' + path.join(__dirname, '../renderer/newtab.html'));
   return id;
@@ -316,6 +320,16 @@ async function pageContext() {
 // v0.5: awesomebar. Ranking lives in suggest.js (pure, tested); data stays on-device.
 const suggest = (q) => suggestRank(q, history, bookmarks);
 
+// One zoom path for the toolbar and Ctrl +/-/0: clamp to Chromium's range and remember the level for the site.
+function zoomActive(d) {
+  const wc = tabs.get(activeId)?.webContents; if (!wc) return null;
+  const level = zoomx.step(wc.getZoomLevel(), Number(d));
+  wc.setZoomLevel(level);
+  if (zoomx.remember(siteZoom, wc.getURL(), level)) store.save('zoom', siteZoom);
+  try { win.webContents.send('zoom:level', { id: activeId, percent: zoomx.percent(level) }); } catch {}
+  return zoomx.percent(level);
+}
+
 function setupIpc() {
   ipcMain.handle('tab:new', (_, url) => newTab(url));
   ipcMain.handle('tab:switch', (_, id) => switchTab(id));
@@ -424,8 +438,9 @@ function setupIpc() {
     const wc = tabs.get(activeId)?.webContents; if (!wc) return;
     text ? wc.findInPage(text, { forward: fwd, findNext: true }) : wc.stopFindInPage('clearSelection');
   });
-  ipcMain.handle('zoom', (_, d) => { const wc = tabs.get(activeId)?.webContents; if (!wc) return;
-    wc.setZoomLevel(d === 0 ? 0 : wc.getZoomLevel() + d); });
+  ipcMain.handle('zoom', (_, d) => zoomActive(d));
+  // v2.0 per-site zoom list (Settings > Zoom). Internal pages only.
+
   ipcMain.handle('devtools', () => tabs.get(activeId)?.webContents.toggleDevTools());
   ipcMain.handle('perms:reset', () => { sitePerms = {}; store.save('perms', sitePerms); return true; });
   // v1.4 Save as PDF. Normally shows a Save dialog; XER_TEST_PDF_DIR lets the automated tests save without a dialog.
@@ -489,6 +504,19 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
   ipcMain.handle('perm:forget', guard((host, perm) => { if (sperm.forget(sitePerms, String(host), String(perm))) store.save('perms', sitePerms); return sperm.list(sitePerms); }));
   ipcMain.handle('perm:forgetSite', guard((host) => { if (sperm.forgetSite(sitePerms, String(host))) store.save('perms', sitePerms); return sperm.list(sitePerms); }));
   ipcMain.handle('perm:reset', guard(() => { sitePerms = {}; store.save('perms', sitePerms); return []; }));
+  ipcMain.handle('zoom:list', guard((q) => zoomx.list(siteZoom, q)));
+  ipcMain.handle('zoom:forget', guard((host) => {
+    if (zoomx.forget(siteZoom, String(host))) {
+      store.save('zoom', siteZoom);
+      for (const v of tabs.values()) { try { if (zoomx.hostOf(v.webContents.getURL()) === String(host)) v.webContents.setZoomLevel(0); } catch {} }
+    }
+    return zoomx.list(siteZoom);
+  }));
+  ipcMain.handle('zoom:reset', guard(() => {
+    siteZoom = {}; store.save('zoom', siteZoom);
+    for (const v of tabs.values()) { try { v.webContents.setZoomLevel(0); } catch {} }
+    return [];
+  }));
   ipcMain.handle('data:clear', guard(async (req) => {
     const p = cleardata.plan(req), ses = session.fromPartition('persist:xer'), done = [];
     for (const k of p.kinds) {
@@ -627,7 +655,7 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
 }
 
 app.whenReady().then(() => {
-  bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = sperm.sanitize(store.load('perms', {})); downloads.hydrate(store.load('downloads', []));
+  bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = sperm.sanitize(store.load('perms', {})); siteZoom = zoomx.sanitize(store.load('zoom', {})); downloads.hydrate(store.load('downloads', []));
   widgets.init(); localai.init();
   setupPrivacy(); setupIpc();
   if (extBoot) extBoot().catch(e => console.log('[xer] extensions', e.message));
@@ -652,9 +680,9 @@ app.whenReady().then(() => {
       if (i.key === 'f') { win.webContents.send('shortcut', 'find'); e.preventDefault(); }
       if (i.key === 'p' && !i.shift) { win.webContents.send('shortcut', 'pdf'); e.preventDefault(); } // Ctrl+P
       if (i.key === 'h') { win.webContents.send('shortcut', 'history'); e.preventDefault(); }
-      if (i.key === '=' || i.key === '+') { tabs.get(activeId)?.webContents.setZoomLevel(tabs.get(activeId).webContents.getZoomLevel() + 0.5); e.preventDefault(); }
-      if (i.key === '-') { tabs.get(activeId)?.webContents.setZoomLevel(tabs.get(activeId).webContents.getZoomLevel() - 0.5); e.preventDefault(); }
-      if (i.key === '0') { tabs.get(activeId)?.webContents.setZoomLevel(0); e.preventDefault(); }
+      if (i.key === '=' || i.key === '+') { zoomActive(0.5); e.preventDefault(); }
+      if (i.key === '-') { zoomActive(-0.5); e.preventDefault(); }
+      if (i.key === '0') { zoomActive(0); e.preventDefault(); }
       if (i.key === 'Tab') { const ids = orderedIds(); switchTab(ids[(ids.indexOf(activeId) + 1) % ids.length]); e.preventDefault(); }
       if (i.shift && i.key.toLowerCase() === 's') { toggleSplit(); e.preventDefault(); } // Ctrl+Shift+S
       if (i.shift && i.key.toLowerCase() === 'g') { win.webContents.send('shortcut', 'game'); e.preventDefault(); }

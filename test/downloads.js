@@ -85,6 +85,15 @@ app.whenReady().then(async () => {
   check('open only when completed', downloads.openFile(inFlight.id) === false);
   check('open completed returns true', downloads.openFile(rec.id) === true);
 
+  // --- 4b. a download left "progressing" by a crash or quit is marked interrupted on load (it can never finish) ---
+  const keep = downloads.list().slice();
+  downloads.hydrate([{ id: 'stale1', filename: 'a.bin', state: 'progressing', received: 5, total: 10, started: 1 }, { id: 'done1', filename: 'b.bin', state: 'completed' }, null, { nope: 1 }]);
+  check('stale progressing download becomes interrupted', downloads.list().find(d => d.id === 'stale1')?.state === 'interrupted');
+  check('completed entries stay completed, junk dropped', downloads.list().find(d => d.id === 'done1')?.state === 'completed' && downloads.list().length === 2);
+  downloads.clearFinished();
+  check('"clear finished" now removes the interrupted entry (it used to linger as a fake running download)', downloads.list().length === 0);
+  downloads.hydrate(keep);
+
   // --- 5. clear ---
   const paths = downloads.list().map(d => d.path);
   downloads.clear();

@@ -38,6 +38,12 @@ select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:c
 <div id="pm_list"></div>
 <div class="row"><button id="pm_reset">Forget all site permissions</button><span id="pm_msg"></span></div></section>
 
+<section class="w"><h4>Zoom</h4>
+<small>Xer remembers the zoom level you pick (Ctrl + / Ctrl - / Ctrl 0) for each site and applies it next time. Zoom is kept between 33% and 300%. Reset a site to go back to 100%.</small>
+<input id="zm_q" placeholder="Search sites" spellcheck="false">
+<div id="zm_list"></div>
+<div class="row"><button id="zm_reset">Reset zoom for all sites</button><span id="zm_msg"></span></div></section>
+
 <section class="w"><h4>Extensions</h4>
 <small>Load unpacked Chrome extensions (Manifest V2 or V3). Click Add, pick the folder that contains manifest.json, and review the permissions before confirming. Only add extensions you trust: they can see the pages they have access to. Not every Chrome extension API is supported by Electron.</small>
 <div id="extlist"></div>

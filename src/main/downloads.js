@@ -54,7 +54,12 @@ function attach(ses, onPush, onPersist) {
   });
 }
 
-function hydrate(saved) { if (Array.isArray(saved)) items = saved.filter(x => x && x.id); }
+// A download that was still running when the app quit or crashed can never finish now. Mark it interrupted
+// on load, otherwise it shows a dead progress bar and Cancel button forever and "clear finished" skips it.
+function hydrate(saved) {
+  if (!Array.isArray(saved)) return;
+  items = saved.filter(x => x && x.id).slice(0, 100).map(x => x.state === 'progressing' ? { ...x, state: 'interrupted' } : x);
+}
 function list() { return items; }
 function clear() { items = []; persist(items); push(items); }
 // Drops finished entries (not running downloads). since > 0 keeps entries started before it.

@@ -98,3 +98,20 @@ async function drawPerms() {
 $('#pm_q').oninput = drawPerms;
 $('#pm_reset').onclick = async () => { await X.perms.reset(); $('#pm_msg').textContent = 'All saved site permissions forgotten.'; drawPerms(); };
 drawPerms();
+
+// ---- Zoom (per-site) ----
+async function drawZoom() {
+  let rows; try { rows = await X.zoom.list($('#zm_q').value); } catch { return; }
+  const box = $('#zm_list'); box.innerHTML = '';
+  if (!rows.length) { box.innerHTML = '<small>' + ($('#zm_q').value.trim() ? 'No sites match.' : 'No sites have a custom zoom. Press Ctrl + or Ctrl - on a page to set one.') + '</small>'; return; }
+  rows.forEach(r => {
+    const d = document.createElement('div'); d.className = 'px';
+    d.innerHTML = '<span>' + esc(r.host) + ' <small style="display:inline"><b>' + esc(r.percent) + '%</b></small></span><span></span>';
+    const del = document.createElement('button'); del.className = 'zm_forget'; del.textContent = 'Reset to 100%';
+    del.onclick = async () => { await X.zoom.forget(r.host); drawZoom(); };
+    d.lastChild.append(del); box.append(d);
+  });
+}
+$('#zm_q').oninput = drawZoom;
+$('#zm_reset').onclick = async () => { await X.zoom.reset(); $('#zm_msg').textContent = 'Zoom reset for all sites.'; drawZoom(); };
+drawZoom();

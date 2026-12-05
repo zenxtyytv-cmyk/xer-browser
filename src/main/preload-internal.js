@@ -9,6 +9,7 @@ if (location.protocol === 'file:') {
     ext: { list: inv('ext:list'), add: inv('ext:add'), toggle: inv('ext:toggle'), remove: inv('ext:remove') },
     data: { clear: inv('data:clear') },
     perms: { list: inv('perm:list'), set: inv('perm:set'), forget: inv('perm:forget'), forgetSite: inv('perm:forgetSite'), reset: inv('perm:reset') },
+    zoom: { list: inv('zoom:list'), forget: inv('zoom:forget'), reset: inv('zoom:reset') },
     ai: { get: inv('ai:get'), set: inv('ai:set'), models: inv('ai:models') }
   });
 }
