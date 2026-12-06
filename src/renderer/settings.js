@@ -210,3 +210,39 @@ drawZoom();
     out.append(document.createTextNode(s.avgFps + ' fps average  |  ' + s.low1 + ' fps 1% low  |  ' + s.low01 + ' fps 0.1% low  |  worst frame ' + s.worstMs + ' ms  |  ' + s.stutters + ' stutter' + (s.stutters === 1 ? '' : 's') + '  |  ' + s.frames + ' frames over ' + s.seconds + ' s'));
   };
 })();
+
+// ---- Gamepad tester (browser Gamepad API; logic lives in gamepad.js) ----
+(() => {
+  const G = window.XerGamepad; if (!G || !navigator.getGamepads) return;
+  const wrap = $('#padwrap'), none = $('#padnone'), pick = $('#padpick'), cov = $('#padcov'), out = $('#padout');
+  let seen = new Set(), sampling = null, shown = '', raf = 0;
+  const pads = () => Array.from(navigator.getGamepads()).filter(Boolean);
+  const snap = (p) => ({ index: p.index, id: p.id, mapping: p.mapping, axes: Array.from(p.axes), buttons: Array.from(p.buttons, b => ({ pressed: b.pressed, value: b.value })) });
+  const drawStick = (cv, s) => {
+    const c = cv.getContext('2d'), w = cv.width, r = w / 2 - 6; c.clearRect(0, 0, w, w);
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(w / 2, w / 2, r, 0, 6.2832); c.stroke();
+    c.beginPath(); c.moveTo(w / 2, 6); c.lineTo(w / 2, w - 6); c.moveTo(6, w / 2); c.lineTo(w - 6, w / 2); c.stroke();
+    c.fillStyle = s.mag > G.DEADZONE_WARN ? '#ff9a9a' : '#8be28b'; c.beginPath(); c.arc(w / 2 + s.x * r, w / 2 + s.y * r, 7, 0, 6.2832); c.fill();
+  };
+  const refreshList = () => {
+    const list = pads(), keep = pick.value; const sig = list.map(p => p.index + ':' + p.id).join('|');
+    none.hidden = list.length > 0; wrap.hidden = list.length === 0; if (sig === shown) return; shown = sig; pick.textContent = '';
+    list.forEach(p => pick.append(Object.assign(document.createElement('option'), { value: String(p.index), textContent: G.cleanName(p.id) })));
+    if (list.some(p => String(p.index) === keep)) pick.value = keep; seen = new Set();
+  };
+  const frame = () => {
+    raf = requestAnimationFrame(frame); if (document.hidden) return; refreshList();
+    const p = pads().find(x => String(x.index) === pick.value); if (!p) return; const s = snap(p);
+    const st = G.sticks(s.axes); drawStick($('#padL'), st.left); drawStick($('#padR'), st.right);
+    const down = G.pressedButtons(s.buttons); down.forEach(b => seen.add(b.index));
+    $('#padbtns').textContent = down.length ? 'Pressed: ' + down.map(b => b.name + (b.value < 1 ? ' (' + Math.round(b.value * 100) + '%)' : '')).join(', ') : 'Press buttons to test them.';
+    $('#padmeta').textContent = s.buttons.length + ' buttons, ' + s.axes.length + ' axes' + (s.mapping === 'standard' ? ', standard layout' : ', non-standard layout');
+    const c = G.coverage([...seen], s.buttons.length); cov.textContent = 'Tested ' + c.tested + ' of ' + c.total + ' buttons' + (c.missing.length && c.tested ? '. Not yet: ' + c.missing.join(', ') : c.tested === c.total && c.total ? '. All buttons work.' : '.');
+    if (sampling) { sampling.push(s.axes); out.textContent = 'Reading... keep your hands off the sticks (' + sampling.length + '/60)'; if (sampling.length >= 60) { const rep = G.driftReport(sampling); sampling = null; $('#padDrift').disabled = false; out.textContent = rep.text + (rep.ok ? '  Left offset ' + Math.round(rep.left.offset * 100) + '%, right offset ' + Math.round(rep.right.offset * 100) + '%.' : ''); out.style.color = rep.ok && rep.overall === 'drift' ? '#ff9a9a' : ''; } }
+  };
+  $('#padDrift').onclick = () => { sampling = []; $('#padDrift').disabled = true; out.style.color = ''; };
+  $('#padReset').onclick = () => { seen = new Set(); out.textContent = ''; };
+  pick.onchange = () => { seen = new Set(); };
+  window.addEventListener('gamepadconnected', () => { shown = ''; }); window.addEventListener('gamepaddisconnected', () => { shown = ''; });
+  frame();
+})();

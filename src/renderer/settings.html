@@ -72,6 +72,17 @@ select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:c
 
 </section>
 
+<section class="w" id="padsec"><h4>Gamepad tester</h4>
+<small>Plug in or wake a controller (USB or Bluetooth) and press any button. Shows every button and stick live, checks for stick drift, and tells you which buttons you have not tested yet. Nothing leaves your PC.</small>
+<div id="padnone" class="hubline">No controller detected yet. Press a button on it.</div>
+<div id="padwrap" hidden>
+<div class="row"><select id="padpick"></select><span id="padmeta" class="hubline"></span></div>
+<div class="row"><canvas id="padL" width="120" height="120" aria-label="Left stick"></canvas><canvas id="padR" width="120" height="120" aria-label="Right stick"></canvas><div id="padbtns" class="hubline" style="flex:1"></div></div>
+<div id="padcov" class="hubline"></div>
+<div class="row"><button id="padDrift">Check stick drift</button><button id="padReset">Reset tested buttons</button></div>
+<div id="padout" class="hubline"></div>
+</div></section>
+
 <section class="w" id="hubsec"><h4>Model Hub: your own AI, built on open-source models</h4>
 <small>Pick an open model, download it once, and it runs on this PC with no cloud and no account. Build your own AI by giving a model a personality below. Needs <a href="https://ollama.com/download" style="color:var(--accent)">Ollama</a>. Xer does not train models: it runs and shapes open ones.</small>
 <div id="hubstatus" class="hubline"></div>
@@ -97,4 +108,4 @@ select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:c
 <small>Install <a href="https://ollama.com" style="color:var(--accent)">Ollama</a>, then run <code>ollama pull llama3.2</code> (or any model you like). Nothing leaves your machine.</small></div>
 <div id="aistatus"></div></section>
 </main>
-<script src="settings.js"></script></body></html>
+<script src="gamepad.js"></script><script src="settings.js"></script></body></html>

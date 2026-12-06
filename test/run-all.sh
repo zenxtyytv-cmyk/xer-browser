@@ -60,5 +60,9 @@ run hublive     node test/hublive.js
 
 run gamelive    node test/gamelive.js
 
+run gamepad      node test/gamepad.js
+
+run gamepadlive  node test/gamepadlive.js
+
 echo; [ $fail -eq 0 ] && echo "ALL $total SUITES PASSED" || echo "$fail of $total SUITES FAILED"
 exit $fail

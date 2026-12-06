@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+- **Gamepad tester** (Settings > Gamepad tester): plug in or wake any USB or Bluetooth controller and see it live. Shows every button you press (triggers show how far they are pulled), draws both sticks in real time, and counts which buttons you have tested so far so you can spot a dead one. Works with Xbox, PlayStation, Switch and generic pads, and notes when a pad has a non-standard layout.
+- **Stick drift check**: let go of the sticks for two seconds and it measures how far each one rests from the centre and how much it jitters. It tells you plainly whether there is no drift, a slight offset, or real drift, and suggests the deadzone to set in your games. Handy before you blame your controller (or your aim) in a cloud-gaming session.
+- Controller names come from hardware, so they are shown as plain text only and cleaned of control characters and angle brackets.
+- Everything runs on your PC with the browser's built-in Gamepad API. No new dependencies and nothing is sent anywhere.
+- Tests: 48 suites, including a 28-check unit suite and a 23-check live suite that drives the real Settings page with a simulated controller (hostile name, odd layout, unplugging, drift on either stick).
+
 ## 2.1.0
 - **Model Hub** (Settings): run and shape your own AI from open-source models, fully on your PC. A catalog of 18 open models (Qwen, Llama, Mistral, Gemma, Phi, DeepSeek, SmolLM2) with verified download sizes and real licenses (Apache-2.0, MIT, Llama Community, Gemma Terms). It reads your PC's RAM, recommends the best fit, and hides models that would not run well. One-click download with live progress and cancel, "Use" to make it the assistant, and delete to free disk space. Needs [Ollama](https://ollama.com) (MIT).
 - **Build your own AI**: give an open model a name, a personality and a creativity level (presets: Gaming coach, Code buddy, Writing helper, Patient tutor, Short answers). It becomes your own model on your PC. This is customising and running open models, not training one from scratch, which needs GPU clusters.
