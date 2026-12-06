@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+- **Model Hub** (Settings): run and shape your own AI from open-source models, fully on your PC. A catalog of 18 open models (Qwen, Llama, Mistral, Gemma, Phi, DeepSeek, SmolLM2) with verified download sizes and real licenses (Apache-2.0, MIT, Llama Community, Gemma Terms). It reads your PC's RAM, recommends the best fit, and hides models that would not run well. One-click download with live progress and cancel, "Use" to make it the assistant, and delete to free disk space. Needs [Ollama](https://ollama.com) (MIT).
+- **Build your own AI**: give an open model a name, a personality and a creativity level (presets: Gaming coach, Code buddy, Writing helper, Patient tutor, Short answers). It becomes your own model on your PC. This is customising and running open models, not training one from scratch, which needs GPU clusters.
+- **Safer persona prompts**: lines in a prompt that look like Modelfile keywords (FROM, SYSTEM, TEMPLATE...) are neutralised so a prompt can never add its own directives. A test caught this hole before release.
+- **Games library** on the new tab page: your cloud-gaming services (GeForce NOW, Xbox Cloud, Luna, Shadow, Steam) plus your own, with launch, remove, and play-time tracking (plays and total time per game).
+- **Network check** per game: six timed probes to that service's own site, reporting latency, jitter and loss with a plain verdict (great / ok / poor / bad). Nothing else is contacted.
+- **Performance recorder** (Settings > Gaming): records real frame times in your game tab and reports average fps, 1% low and 0.1% low fps, worst frame, stutter count and a smoothness grade A to D. The 1% low is what you actually feel as stutter.
+- **A portable for every release**: `scripts/build-portable.sh` builds the Windows zip from the current source, checks the package contents and version, boots the packaged app, and only then zips it. Releases 1.6 to 1.9 had no portable; this fixes that.
+- Fixed: the Settings page markup broke when a style block lost its closing tag (caught by the live test).
+- Tests: 45 suites, including 4 new unit suites and 2 live suites that drive the real app against a fake Ollama and a fake game site.
+
 ## 2.0.0
 - **Per-site zoom**: the zoom level you set with Ctrl +, Ctrl - or Ctrl 0 is now remembered for each site and applied again on every visit and after a restart (before, Chromium reset zoom on each page load and nothing was saved). A percentage pill in the toolbar shows the level when a site is not at 100% (click to reset), and **Settings > Zoom** lists every site with its level, with Reset per site or for all sites. Logic lives in `zoom.js` (original code, no new dependency); the list API is only reachable from Xer's own Settings page.
 - **Fix: zoom was unbounded.** Ctrl + could be held past Chromium's supported range. Zoom is now clamped to 33% - 300% on a 0.5 grid, and the toolbar zoom action and the keyboard shortcuts share one code path instead of two copies.

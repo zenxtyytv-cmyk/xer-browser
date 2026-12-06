@@ -7,7 +7,11 @@ const cleardata = require('./cleardata');
 const gaming = require('./gaming');
 const { suggest: suggestRank } = require('./suggest');
 const network = require('./network');
+const os = require('os');
 const localai = require('./localai');
+const modelhub = require('./modelhub');
+const gamelib = require('./gamelib');
+const ollama = require('./ollama');
 const actions = require('./actions');
 const widgets = require('./widgets');
 const downloads = require('./downloads');
@@ -49,6 +53,23 @@ try {
   app.commandLine.appendSwitch('enable-features', feats);
 }
 let gameMode = !!gameCfg.enabled; // live state; Ctrl+Shift+G toggles overlay/prompt behavior instantly
+
+// ---- Games library + play time ----
+let gameLib = gamelib.normalizeLibrary(null);
+const saveLib = () => store.save('gamelib', { hidden: gameLib.hidden, custom: gameLib.custom, stats: gameLib.stats });
+const playing = new Map(); // tab id -> { gameId, since }
+function endPlay(id, now = Date.now()) {
+  const p = playing.get(id); if (!p) return; playing.delete(id);
+  gameLib = gamelib.addSession(gameLib, p.gameId, now - p.since, now); saveLib();
+  try { win.webContents.send('games:changed'); } catch {}
+}
+function trackPlay(id) {                 // call after any navigation / load in tab id
+  const v = tabs.get(id); if (!v) return; let url = ''; try { url = v.webContents.getURL(); } catch {}
+  const m = /^https?:/.test(url) ? gamelib.matchGame(gameLib.games, url) : null;
+  const cur = playing.get(id);
+  if (cur && (!m || m.id !== cur.gameId)) endPlay(id);
+  if (m && !playing.get(id)) playing.set(id, { gameId: m.id, since: Date.now() });
+}
 
 
 let win;
@@ -126,6 +147,8 @@ function newTab(url, opts = {}) {
   });
   // Auto-upgrade http -> https
   wc.on('did-finish-load', () => { if (gameMode && !gameCfg.hideOverlayDefault && id === activeId && /^https?:/.test(wc.getURL())) { wc.executeJavaScript(gaming.overlayScript()).catch(() => {}); } });
+  wc.on('did-navigate', () => trackPlay(id));
+  wc.on('did-navigate-in-page', () => trackPlay(id));
   wc.on('did-navigate', (_, u) => {
     if (!/^https?:/i.test(u)) return; // only real web pages, not reader/error/data pages
     history.unshift({ url: u, title: wc.getTitle(), t: Date.now() });
@@ -170,6 +193,7 @@ function switchTab(id) {
 
 function closeTab(id) {
   const v = tabs.get(id); if (!v) return;
+  endPlay(id);   // count play time before the tab goes away
   // v0.5: remember closed tab for Ctrl+Shift+T (skip internal pages)
   try {
     const u = v.webContents.getURL();
@@ -618,6 +642,70 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
   ipcMain.handle('ai:get', guard(() => localai.get()));
   ipcMain.handle('ai:set', guard((p) => localai.set(p)));
   ipcMain.handle('ai:models', guard(async () => { try { return { ok: true, models: await localai.models() }; } catch (e) { return { ok: false, error: 'Ollama not reachable at ' + localai.get().ollamaUrl }; } }));
+  // ---- Games library, network check, performance recorder ----
+  ipcMain.handle('games:list', guard(() => ({ games: gameLib.games, playing: [...playing.values()].map(p => p.gameId) })));
+  ipcMain.handle('games:add', guard((g) => { try { const n = gamelib.makeGame(g || {}, gameLib.games); gameLib = gamelib.normalizeLibrary({ hidden: gameLib.hidden, custom: [...gameLib.custom, n], stats: gameLib.stats }); saveLib(); return { ok: true, game: n }; } catch (e) { return { ok: false, error: e.message }; } }));
+  ipcMain.handle('games:remove', guard((id) => {
+    if (typeof id !== 'string') return { ok: false, error: 'Bad id.' };
+    if (gamelib.BUILTIN.some(b => b.id === id)) gameLib = gamelib.normalizeLibrary({ hidden: [...new Set([...gameLib.hidden, id])], custom: gameLib.custom, stats: gameLib.stats });
+    else gameLib = gamelib.normalizeLibrary({ hidden: gameLib.hidden, custom: gameLib.custom.filter(g => g.id !== id), stats: gameLib.stats });
+    saveLib(); return { ok: true };
+  }));
+  ipcMain.handle('games:restore', guard(() => { gameLib = gamelib.normalizeLibrary({ hidden: [], custom: gameLib.custom, stats: gameLib.stats }); saveLib(); return { ok: true }; }));
+  ipcMain.handle('games:launch', guard((id) => { const g = gameLib.games.find(x => x.id === id); if (!g) return { ok: false, error: 'Not in your library.' }; newTab(g.url); return { ok: true }; }));
+  // Network check: 6 small timed requests to the game site's OWN origin (nothing else is ever contacted).
+  ipcMain.handle('games:nettest', guard(async (id) => {
+    const g = gameLib.games.find(x => x.id === id); const url = g && gamelib.probeUrl(g); if (!url) return { ok: false, error: 'Pick a game from your library.' };
+    const rtts = [];
+    for (let i = 0; i < 6; i++) {
+      const t0 = performance.now();
+      try { await fetch(url + '?xer=' + Date.now() + i, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(4000) }); rtts.push(performance.now() - t0); } catch { rtts.push(null); }
+      await new Promise(r => setTimeout(r, 120));
+    }
+    const stats = gamelib.netStats(rtts); return { ok: true, name: g.name, stats, verdict: gamelib.netVerdict(stats) };
+  }));
+  // Performance recorder: records frame times in the ACTIVE tab, then reports average fps, 1% low and a smoothness grade.
+  let recTab = null;
+  ipcMain.handle('perf:start', guard(async () => {
+    const wc = tabs.get(activeId)?.webContents; if (!wc || !/^https?:/.test(wc.getURL())) return { ok: false, error: 'Open a game page in the active tab first.' };
+    try { await wc.executeJavaScript(gaming.recorderStopScript()); await wc.executeJavaScript(gaming.recorderStartScript()); recTab = activeId; return { ok: true }; } catch (e) { return { ok: false, error: 'Could not start recording on this page.' }; }
+  }));
+  ipcMain.handle('perf:stop', guard(async () => {
+    const wc = tabs.get(recTab)?.webContents; recTab = null; if (!wc) return { ok: false, error: 'The recorded tab was closed.' };
+    try { const frames = await wc.executeJavaScript(gaming.recorderStopScript()); const stats = gamelib.frameStats(frames); return { ok: true, stats, grade: gamelib.smoothnessGrade(stats) }; } catch { return { ok: false, error: 'Could not read the recording.' }; }
+  }));
+  // ---- Model Hub: run and customise your own AI from open-source models, all on-device ----
+  const hubPulls = new Map(); // model id -> AbortController (one download per model at a time)
+  const hubErr = (e) => ({ ok: false, error: String(e && e.message || e).slice(0, 300) });
+  const ollamaUrl = () => localai.get().ollamaUrl;
+  ipcMain.handle('hub:info', guard(async () => {
+    const ramGb = Number(process.env.XER_TEST_RAM_GB) > 0 ? Number(process.env.XER_TEST_RAM_GB) : Math.round(os.totalmem() / 1073741824 * 10) / 10; // env override is for tests only
+    let installed = [], running = false, version = '';
+    try { installed = await ollama.list(ollamaUrl()); running = true; version = await ollama.version(ollamaUrl()).catch(() => ''); } catch {}
+    return { ok: true, ramGb, running, version, ollamaUrl: ollamaUrl(), installed, catalog: modelhub.annotate(ramGb, 0),
+      recommend: { chat: modelhub.recommend(ramGb, 0, 'chat'), code: modelhub.recommend(ramGb, 0, 'code'), reasoning: modelhub.recommend(ramGb, 0, 'reasoning') },
+      presets: modelhub.PRESETS, active: localai.get().model, pulling: [...hubPulls.keys()] };
+  }));
+  ipcMain.handle('hub:pull', guard(async (id) => {
+    if (!modelhub.isPullable(id)) return hubErr('That is not a valid model name.');
+    if (hubPulls.has(id)) return hubErr('Already downloading ' + id + '.');
+    const ctl = new AbortController(); hubPulls.set(id, ctl);
+    const send = (s) => { try { win.webContents.send('hub:progress', { id, ...s }); } catch {} };
+    try { await ollama.pull(ollamaUrl(), id, send, ctl.signal); return { ok: true }; }
+    catch (e) { send({ status: 'failed', pct: 0, done: false, error: e.message }); return hubErr(e); }
+    finally { hubPulls.delete(id); }
+  }));
+  ipcMain.handle('hub:cancel', guard((id) => { const c = hubPulls.get(id); if (c) c.abort(); return !!c; }));
+  ipcMain.handle('hub:delete', guard(async (name) => {
+    try { await ollama.remove(ollamaUrl(), name); if (localai.get().model === name) localai.set({ model: '' }); return { ok: true }; } catch (e) { return hubErr(e); }
+  }));
+  ipcMain.handle('hub:persona', guard(async (spec) => {
+    try { const name = await ollama.createPersona(ollamaUrl(), spec || {}); return { ok: true, name }; } catch (e) { return hubErr(e); }
+  }));
+  ipcMain.handle('hub:use', guard((name) => {
+    if (typeof name !== 'string' || !modelhub.PULL_RE.test(name)) return hubErr('Invalid model name.');
+    localai.set({ provider: 'local', model: name }); return { ok: true, ai: localai.get() };
+  }));
   ipcMain.handle('open:settings', () => newTab('file://' + path.join(__dirname, '../renderer/settings.html')));
   ipcMain.handle('claude:hasKey', () => claude.hasKey());
   ipcMain.handle('claude:setKey', (_, k) => { try { claude.saveKey(String(k || '').trim()); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
@@ -656,7 +744,8 @@ blockquote{border-left:3px solid #34344d;margin:24px 0;padding-left:16px;color:#
 
 app.whenReady().then(() => {
   bookmarks = bm.sanitize(store.load('bookmarks', [])); history = store.load('history', []); sitePerms = sperm.sanitize(store.load('perms', {})); siteZoom = zoomx.sanitize(store.load('zoom', {})); downloads.hydrate(store.load('downloads', []));
-  widgets.init(); localai.init();
+  widgets.init();
+  gameLib = gamelib.normalizeLibrary(store.load('gamelib', null)); localai.init();
   setupPrivacy(); setupIpc();
   if (extBoot) extBoot().catch(e => console.log('[xer] extensions', e.message));
   network.init().catch(e => console.log('[xer] network init', e.message));
@@ -699,6 +788,6 @@ app.on('login', (e, wc, req, authInfo, cb) => {
   if (c) { e.preventDefault(); cb(c.username, c.password); }
 });
 // v0.5: persist session before quit
-app.on('before-quit', () => { if (!quitting) { try { saveSession(); } catch {} } quitting = true; clearTimeout(sessionTimer); });
+app.on('before-quit', () => { for (const id of [...playing.keys()]) { try { endPlay(id); } catch {} } if (!quitting) { try { saveSession(); } catch {} } quitting = true; clearTimeout(sessionTimer); });
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { if (!quitting) saveSession(); } catch {} quitting = true; app.quit(); });
 app.on('window-all-closed', () => { if (!quitting) { try { saveSession(); } catch {} } quitting = true; app.quit(); });

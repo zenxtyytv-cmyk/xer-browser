@@ -4,7 +4,14 @@
 <style>main{max-width:760px;margin:0 auto;padding:20px;display:block}section.w{grid-column:auto;margin-bottom:14px}
 select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}
 .px{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a2a40}
-.px.on{color:var(--accent)}small{opacity:.65;display:block;margin-bottom:8px}.ok{color:#7cf0b0}.bad{color:#ff7c8a}</style></head>
+.px.on{color:var(--accent)}small{opacity:.65;display:block;margin-bottom:8px}.ok{color:#7cf0b0}.bad{color:#ff7c8a}
+.hubline{margin:8px 0;font-size:12px;opacity:.95}.hubrow{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.hubrow .nm{flex:1;min-width:0}.hubrow .nm b{display:block}.hubrow .nm small{display:block;opacity:.8}
+.pill{font-size:10px;border-radius:8px;padding:1px 6px;background:rgba(255,255,255,.14);margin-left:6px}.pill.ok{background:#1f7a4f}.pill.no{background:#7a3a1f}
+.hubprog{height:4px;background:rgba(255,255,255,.14);border-radius:3px;margin-top:5px;overflow:hidden}.hubprog i{display:block;height:100%;background:var(--accent);width:0}
+.hubform{display:flex;flex-direction:column;gap:8px}.hubform textarea,.hubform input[type=text],.hubform input:not([type]){width:100%}
+</style>
+</head>
 <body><div id="bar"><button onclick="location.href='newtab.html'">&larr; Dashboard</button></div>
 <main>
 <h2>Settings</h2>
@@ -59,8 +66,29 @@ select,input{width:100%;margin:4px 0 8px}.row{display:flex;gap:8px;align-items:c
 <label><input type="checkbox" id="g_blockPrompts" style="width:auto"> Don't show permission pop-ups while playing (unknown requests are denied)</label>
 <label><input type="checkbox" id="g_hideOverlayDefault" style="width:auto"> Hide the FPS counter by default</label>
 <div class="row"><button id="g_restart" hidden>Restart to apply</button><span id="g_note"></span></div>
+<div class="row" style="margin-top:10px"><button id="recStart">Start recording</button><button id="recStop" disabled>Stop and show results</button></div>
+<div id="recOut" class="hubline"></div>
+<small>Recording measures frame times in the game tab you have open, so you can see your average fps, your 1% lows (the stutter that matters) and a smoothness grade. Nothing leaves your PC.</small>
+
 </section>
 
+<section class="w" id="hubsec"><h4>Model Hub: your own AI, built on open-source models</h4>
+<small>Pick an open model, download it once, and it runs on this PC with no cloud and no account. Build your own AI by giving a model a personality below. Needs <a href="https://ollama.com/download" style="color:var(--accent)">Ollama</a>. Xer does not train models: it runs and shapes open ones.</small>
+<div id="hubstatus" class="hubline"></div>
+<div id="hubrec"></div>
+<div class="row"><label>Show <select id="hubfilter"><option value="fit">only models that fit this PC</option><option value="all">all models</option></select></label>
+<label>Goal <select id="hubgoal"><option value="">any</option><option value="chat">chat</option><option value="code">coding</option><option value="reasoning">reasoning</option></select></label></div>
+<div id="hubcat"></div>
+<h4 style="margin-top:14px">Installed</h4><div id="hubinst"></div>
+<h4 style="margin-top:14px">Build your own AI</h4>
+<div class="hubform">
+<label>Name <input id="pname" maxlength="32" placeholder="e.g. Gaming Coach"></label>
+<label>Based on <select id="pbase"></select></label>
+<label>Start from <select id="ppreset"><option value="">(write my own)</option></select></label>
+<label>How should it behave? <textarea id="psys" rows="4" maxlength="4000" placeholder="You are..."></textarea></label>
+<label>Creativity <input type="range" id="ptemp" min="0" max="20" value="7"> <span id="ptempv">0.7</span></label>
+<div class="row"><button id="pmake">Create my AI</button><span id="pstatus"></span></div>
+</div></section>
 <section class="w"><h4>AI assistant</h4>
 <label>Provider<select id="prov"><option value="claude">Claude (Anthropic API key)</option><option value="local">Local model (Ollama, runs on your device)</option></select></label>
 <div id="localbox">

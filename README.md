@@ -9,6 +9,8 @@ A privacy-first browser built on the Chromium engine (via Electron), with Claude
 - **Clear browsing data** (Settings): wipe history, cookies and site data, cache, saved permissions and the downloads list, by time range. Proxy passwords are encrypted with the OS keychain.
 - **Save as PDF** (Ctrl+P or the PDF button): save any web page or reader-mode page to a PDF, with backgrounds, page-title file names and no silent overwriting.
 - **Split view** (Ctrl+Shift+S): two tabs side by side with a draggable divider (double-click to reset), 50/50, 70/30 and 30/70 presets, and a swap button.
+- **Model Hub**: your own AI on open-source models, on your PC, no cloud. Pick from 18 models (Qwen, Llama, Mistral, Gemma, Phi, DeepSeek) sized to your RAM, download with progress, and build a custom AI with its own personality. See [Your own AI](#your-own-ai).
+- **Games library + performance tools**: launch your cloud-gaming services, track play time, test latency and jitter to each service, and record real 1% low fps. See [Gaming](#gaming).
 - **Aurora look**: translucent plum glass chrome, pill tabs, a vivid swirl wallpaper and a floating app dock on the new tab page. Text contrast is measured by tests so it stays readable. Game Mode turns the blur off to save GPU.
 - **Game Mode** (Ctrl+Shift+G): cloud-gaming profile with uncapped frame rate, GPU decode, low latency, no background throttling, live FPS counter, and no permission pop-ups mid-game. See [Gaming](#gaming) for what it can and cannot do.
 - **Proxy / VPN manager** (Settings): route traffic through any SOCKS5/HTTP proxy, including VPN-provider proxy endpoints, Tor (`socks5://127.0.0.1:9050`), or a local WireGuard/OpenVPN SOCKS port. Xer does not run VPN servers itself.
@@ -80,6 +82,17 @@ npm start
 npm run dist
 ```
 
+## Your own AI
+Xer can run open-source language models entirely on your PC and let you shape them into your own assistant.
+
+1. Install [Ollama](https://ollama.com/download) and start it.
+2. Open **Settings > Model Hub**. Xer shows your PC's RAM and recommends a model that fits (for example, around 4B parameters on an 8 GB PC and 8B on a 16 GB PC).
+3. Press **Download** on a model, wait for the progress bar, then **Use**. The Claude sidebar (Ctrl+J) now answers with your local model, with no account and nothing sent anywhere.
+4. Under **Build your own AI**, name it, pick a base model, choose a preset or write how it should behave, and press **Create my AI**. It shows up under *Installed* as "yours".
+
+What this is and is not: Xer **runs and customises** open models (system prompt, creativity, context size). It does **not train** new models from scratch, which needs large datasets and GPU clusters. Check each model's license: Qwen, Mistral and SmolLM2 are Apache-2.0, Phi and DeepSeek are MIT, and Llama and Gemma use their own community terms.
+
+
 ## Gaming
 Press **Ctrl+Shift+G** (or the controller button) to toggle Game Mode, and fine-tune it in Settings > Gaming.
 
@@ -87,6 +100,11 @@ What it does: uncaps the browser's frame rate, turns on GPU video decode and ras
 
 What it cannot do: the frame rate of a cloud-gaming stream is decided by the cloud server and your internet connection. The browser can only make sure it is not the bottleneck, so no browser can guarantee a number like 500 fps. To get the most out of it you need a real GPU, a high-refresh monitor, and a wired or strong 5 GHz connection. Frame-rate and GPU options take effect after a restart.
 
+
+**Games library and tools** (new tab page and Settings > Gaming):
+- Add your cloud-gaming sites to the **Games** widget. Xer counts plays and total time per game.
+- **Test** on any game runs six quick probes to that service and reports latency, jitter and packet loss with a plain verdict.
+- **Performance recorder**: press Start, play for a while, press Stop. You get average fps, 1% and 0.1% lows, worst frame, stutter count and a grade from A to D.
 
 ## Roadmap
 Chrome Web Store installer for extensions, broader extension API coverage.

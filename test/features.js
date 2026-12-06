@@ -37,15 +37,16 @@ app.whenReady().then(async () => {
   const w = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, '../src/main/preload-internal.js'), contextIsolation: true } });
   const widgets = require('../src/main/widgets'); const { ipcMain } = require('electron');
   const guardless = { 'dash:get': () => ({ ...widgets.get(), blocked: 7, bookmarks: [] }), 'dash:set': (d) => widgets.set(d), 'dash:reset': () => widgets.reset(),
-    'net:status': () => network.status(), 'game:get': () => ({ cfg: { enabled: false, uncapFps: true, gpuDecode: true, lowLatency: true, keepAlive: true, blockPrompts: true, hideOverlayDefault: false }, active: false, overlay: false, restartNeeded: false }), 'game:set': () => ({}), 'ai:get': () => ({ provider: 'claude', ollamaUrl: 'http://127.0.0.1:11434', model: '' }), 'ai:set': () => ({}), 'ai:models': () => ({ ok: false, error: 'x' }) };
+    'net:status': () => network.status(), 'game:get': () => ({ cfg: { enabled: false, uncapFps: true, gpuDecode: true, lowLatency: true, keepAlive: true, blockPrompts: true, hideOverlayDefault: false }, active: false, overlay: false, restartNeeded: false }), 'game:set': () => ({}), 'games:list': () => ({ games: [{ id: 'gfn', name: 'GeForce NOW', url: 'https://play.geforcenow.com/', color: '#5d9200', builtin: true, plays: 0, ms: 0, last: 0 }], playing: [] }), 'games:add': () => ({ ok: true }), 'games:remove': () => ({ ok: true }), 'games:launch': () => ({ ok: true }), 'games:nettest': () => ({ ok: false, error: 'n/a' }),
+    'hub:info': () => ({ ok: true, ramGb: 16, running: false, version: '', ollamaUrl: 'http://127.0.0.1:11434', installed: [], catalog: [], recommend: { chat: [], code: [], reasoning: [] }, presets: {}, active: '', pulling: [] }), 'ai:get': () => ({ provider: 'claude', ollamaUrl: 'http://127.0.0.1:11434', model: '' }), 'ai:set': () => ({}), 'ai:models': () => ({ ok: false, error: 'x' }) };
   for (const [k, f] of Object.entries(guardless)) ipcMain.handle(k, async (_, ...a) => f(...a));
   const errs = []; w.webContents.on('console-message', (e, l, m) => { if (l >= 3) errs.push(m); });
   await w.loadFile(path.join(__dirname, '../src/renderer/newtab.html')); await new Promise(r => setTimeout(r, 800));
   const n = await w.webContents.executeJavaScript('document.querySelectorAll(".w").length');
-  check('dashboard renders default widgets (' + n + ')', n === 6);
+  check('dashboard renders default widgets (' + n + ')', n === 7);
   await w.webContents.executeJavaScript('document.querySelector("[data-add=calc]").click()'); await new Promise(r => setTimeout(r, 300));
-  check('add widget works', (await w.webContents.executeJavaScript('document.querySelectorAll(".w").length')) === 7);
-  check('widget persisted', widgets.get().widgets.length === 7);
+  check('add widget works', (await w.webContents.executeJavaScript('document.querySelectorAll(".w").length')) === 8);
+  check('widget persisted', widgets.get().widgets.length === 8);
   await w.webContents.executeJavaScript('document.querySelector("#cAccent").value="#ff0000";document.querySelector("#cAccent").dispatchEvent(new Event("input"))');
   check('theme change applies', (await w.webContents.executeJavaScript('getComputedStyle(document.documentElement).getPropertyValue("--accent")')).trim() === '#ff0000');
   check('no dashboard errors', errs.length === 0);

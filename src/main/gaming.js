@@ -91,4 +91,22 @@ const overlayScript = () => `(() => {
 })()`;
 const overlayOffScript = () => `(() => { if (window.${OVERLAY_ID}) { window.${OVERLAY_ID}.stop(); return 'stopped'; } return 'none'; })()`;
 
-module.exports = { DEFAULTS, normalize, switches, mergeFeatureSwitches, needsRestart, overlayScript, overlayOffScript, OVERLAY_ID };
+
+// Frame recorder: collects up to 6000 frame times (about 100 s at 60 fps, a ring buffer so memory stays bounded) inside the page.
+// It is passive: no network, no DOM changes. The main process reads and clears it with recorderReadScript().
+const REC_ID = '__xer_rec__';
+const recorderStartScript = () => `(() => {
+  if (window.${REC_ID}) return 'already';
+  const CAP = 6000, buf = new Float32Array(CAP); let n = 0, prev = 0, raf = 0, dead = false;
+  const loop = (t) => { if (dead) return; if (prev) { buf[n % CAP] = t - prev; n++; } prev = t; raf = requestAnimationFrame(loop); };
+  raf = requestAnimationFrame(loop);
+  window.${REC_ID} = {
+    read() { const k = Math.min(n, CAP); const out = []; const start = n > CAP ? n % CAP : 0; for (let i = 0; i < k; i++) out.push(+buf[(start + i) % CAP].toFixed(2)); return out; },
+    stop() { dead = true; cancelAnimationFrame(raf); const o = this.read(); delete window.${REC_ID}; return o; }
+  };
+  return 'started';
+})()`;
+const recorderReadScript = () => `(() => window.${REC_ID} ? window.${REC_ID}.read() : null)()`;
+const recorderStopScript = () => `(() => window.${REC_ID} ? window.${REC_ID}.stop() : null)()`;
+
+module.exports = { recorderStartScript, recorderReadScript, recorderStopScript, REC_ID, DEFAULTS, normalize, switches, mergeFeatureSwitches, needsRestart, overlayScript, overlayOffScript, OVERLAY_ID };

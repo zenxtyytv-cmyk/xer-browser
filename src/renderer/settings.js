@@ -115,3 +115,98 @@ async function drawZoom() {
 $('#zm_q').oninput = drawZoom;
 $('#zm_reset').onclick = async () => { await X.zoom.reset(); $('#zm_msg').textContent = 'Zoom reset for all sites.'; drawZoom(); };
 drawZoom();
+// ---- Model Hub ----
+// Everything is built with textContent / DOM nodes (never innerHTML): model names and errors come from outside.
+(() => {
+  const H = X.hub; if (!H) return;
+  const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); kids.forEach(k => n.append(k)); return n; };
+  const gb = (n) => (n >= 1 ? n.toFixed(1) + ' GB' : Math.round(n * 1000) + ' MB');
+  let info = null; const prog = {};            // model id -> latest progress
+  const say = (id, msg, bad) => { const n = $('#' + id); n.textContent = msg; n.style.color = bad ? '#ff9a9a' : ''; };
+
+  function row(m, actions, extra) {
+    const nm = el('div', { className: 'nm' }, el('b', { textContent: m.name }), el('small', { textContent: m.sub || '' }));
+    (m.pills || []).forEach(p => nm.firstChild.append(el('span', { className: 'pill ' + (p.cls || ''), textContent: p.t })));
+    const r = el('div', { className: 'hubrow' }, nm, ...actions);
+    if (extra) nm.append(extra);
+    return r;
+  }
+  function bar(id) { const p = prog[id]; if (!p) return null; const b = el('div', { className: 'hubprog' }, el('i')); b.firstChild.style.width = (p.pct || 0) + '%';
+    const wrap = el('div'); wrap.append(el('small', { textContent: p.error ? 'Failed: ' + p.error : (p.done ? 'Done' : (p.status || '') + ' ' + (p.pct || 0) + '%') }), b); return wrap; }
+
+  async function pull(id) {
+    prog[id] = { pct: 0, status: 'starting' }; draw();
+    const r = await H.pull(id); if (!r.ok) prog[id] = { pct: 0, error: r.error }; else prog[id] = { pct: 100, done: true };
+    await load();
+  }
+  H.onProgress((d) => { prog[d.id] = d; draw(); });
+
+  function draw() {
+    if (!info) return;
+    const have = new Set(info.installed.map(m => m.name));
+    $('#hubstatus').textContent = (info.running ? 'Ollama is running' + (info.version ? ' (v' + info.version + ')' : '') : 'Ollama is not running. Install it from ollama.com/download, start it, then press Refresh.')
+      + '  |  This PC: ' + info.ramGb + ' GB RAM' + (info.active ? '  |  In use: ' + info.active : '');
+    $('#hubstatus').style.color = info.running ? '' : '#ffcf8a';
+    // recommendations
+    const rec = $('#hubrec'); rec.textContent = '';
+    const top = (info.recommend.chat || [])[0];
+    rec.append(el('div', { className: 'hubline', textContent: top ? 'Best fit for this PC: ' + top.name + ' (' + gb(top.size) + ' download, ' + top.lic + '). ' + top.note : 'This PC has very little free memory. The smallest models may still run slowly.' }));
+    // catalog
+    const goal = $('#hubgoal').value, onlyFit = $('#hubfilter').value === 'fit';
+    const cat = $('#hubcat'); cat.textContent = '';
+    const list = info.catalog.filter(m => (!onlyFit || m.fits) && (!goal || m.tags.includes(goal)));
+    if (!list.length) cat.append(el('div', { className: 'hubline', textContent: 'No models match. Try "all models".' }));
+    list.forEach(m => {
+      const busy = info.pulling.includes(m.id) || (prog[m.id] && !prog[m.id].done && !prog[m.id].error && prog[m.id].pct < 100);
+      const btn = have.has(m.id) ? el('button', { textContent: 'Use', onclick: () => use(m.id) })
+        : busy ? el('button', { textContent: 'Cancel', onclick: () => H.cancel(m.id) })
+        : el('button', { textContent: 'Download', disabled: !info.running, onclick: () => pull(m.id) });
+      cat.append(row({ name: m.name, sub: gb(m.size) + ' download  |  ' + m.lic + '  |  ' + m.note,
+        pills: [{ t: m.fits ? 'fits' : 'needs more RAM', cls: m.fits ? 'ok' : 'no' }, ...(have.has(m.id) ? [{ t: 'installed', cls: 'ok' }] : [])] }, [btn], bar(m.id)));
+    });
+    // installed
+    const inst = $('#hubinst'); inst.textContent = '';
+    if (!info.installed.length) inst.append(el('div', { className: 'hubline', textContent: 'Nothing installed yet.' }));
+    info.installed.forEach(m => inst.append(row({ name: m.name, sub: gb(m.sizeGB) + (m.persona ? '  |  your own AI' : ''),
+      pills: [...(m.persona ? [{ t: 'yours', cls: 'ok' }] : []), ...(info.active === m.name ? [{ t: 'in use', cls: 'ok' }] : [])] },
+      [el('button', { textContent: 'Use', onclick: () => use(m.name) }), el('button', { textContent: 'Delete', onclick: () => del(m.name) })])));
+    // base-model dropdown = installed models
+    const pb = $('#pbase'), cur = pb.value; pb.textContent = '';
+    info.installed.filter(m => !m.persona).forEach(m => pb.append(el('option', { value: m.name, textContent: m.name })));
+    if (cur) pb.value = cur; if (!pb.options.length) pb.append(el('option', { value: '', textContent: 'Download a model first' }));
+  }
+  async function use(name) { const r = await H.use(name); if (r.ok) await load(); else say('hubstatus', r.error, true); }
+  async function del(name) { if (!confirm('Delete ' + name + ' from this PC? You can download it again later.')) return; const r = await H.del(name); if (!r.ok) say('hubstatus', r.error, true); await load(); }
+  async function load() { try { info = await H.info(); } catch { return; } draw(); }
+
+  const pre = $('#ppreset');
+  const presetsReady = () => { if (!info || pre.options.length > 1) return; Object.entries(info.presets).forEach(([k, p]) => pre.append(el('option', { value: k, textContent: p.label }))); };
+  pre.onchange = () => { const p = info && info.presets[pre.value]; if (p) { $('#psys').value = p.system; $('#ptemp').value = Math.round(p.temperature * 10); $('#ptempv').textContent = p.temperature; } };
+  $('#ptemp').oninput = () => { $('#ptempv').textContent = ($('#ptemp').value / 10).toFixed(1); };
+  $('#pmake').onclick = async () => {
+    say('pstatus', 'Creating...');
+    const r = await H.persona({ name: $('#pname').value, baseModel: $('#pbase').value, system: $('#psys').value, temperature: $('#ptemp').value / 10 });
+    if (r.ok) { say('pstatus', 'Created ' + r.name + '. Find it under Installed and press Use.'); await load(); } else say('pstatus', r.error, true);
+  };
+  $('#hubfilter').onchange = draw; $('#hubgoal').onchange = draw;
+  load().then(presetsReady);
+  setInterval(() => { if (!document.hidden) load(); }, 15000);
+})();
+
+// ---- Performance recorder ----
+(() => {
+  const P = X.perf; if (!P) return; const out = $('#recOut'); let timer = null, t0 = 0;
+  const tick = () => { out.textContent = 'Recording... ' + Math.round((Date.now() - t0) / 1000) + ' s. Switch to your game tab and play, then come back and press Stop.'; };
+  $('#recStart').onclick = async () => {
+    const r = await P.start(); if (!r.ok) { out.textContent = r.error; out.style.color = '#ff9a9a'; return; }
+    out.style.color = ''; t0 = Date.now(); tick(); timer = setInterval(tick, 1000); $('#recStart').disabled = true; $('#recStop').disabled = false;
+  };
+  $('#recStop').onclick = async () => {
+    clearInterval(timer); $('#recStart').disabled = false; $('#recStop').disabled = true;
+    const r = await P.stop(); out.textContent = ''; if (!r.ok) { out.textContent = r.error; out.style.color = '#ff9a9a'; return; }
+    const s = r.stats; if (!s.ok) { out.textContent = r.grade.text; return; }
+    out.append(Object.assign(document.createElement('b'), { textContent: 'Grade ' + r.grade.grade + ': ' + r.grade.text }));
+    out.append(document.createElement('br'));
+    out.append(document.createTextNode(s.avgFps + ' fps average  |  ' + s.low1 + ' fps 1% low  |  ' + s.low01 + ' fps 0.1% low  |  worst frame ' + s.worstMs + ' ms  |  ' + s.stutters + ' stutter' + (s.stutters === 1 ? '' : 's') + '  |  ' + s.frames + ' frames over ' + s.seconds + ' s'));
+  };
+})();

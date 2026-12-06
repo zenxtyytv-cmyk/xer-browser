@@ -50,5 +50,15 @@ run contrast        node test/contrast.js
 run contrast-chrome node test/contrast-chrome.js
 run lite        node test/lite.js
 
+run modelhub    node test/modelhub.js
+
+run ollama      node test/ollama.js
+
+run gamelib     node test/gamelib.js
+
+run hublive     node test/hublive.js
+
+run gamelive    node test/gamelive.js
+
 echo; [ $fail -eq 0 ] && echo "ALL $total SUITES PASSED" || echo "$fail of $total SUITES FAILED"
 exit $fail

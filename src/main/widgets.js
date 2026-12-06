@@ -10,7 +10,8 @@ const DEFAULT = {
       { t: 'Hacker News', u: 'https://news.ycombinator.com' }, { t: 'Reddit', u: 'https://reddit.com' } ] },
     { id: 'w4', type: 'notes', size: 'm', text: '' },
     { id: 'w5', type: 'todo', size: 'm', items: [] },
-    { id: 'w6', type: 'stats', size: 's' }
+    { id: 'w6', type: 'stats', size: 's' },
+    { id: 'w7', type: 'games', size: 'm' }
   ]
 };
 let state = DEFAULT;

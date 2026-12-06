@@ -34,3 +34,15 @@ input,textarea{background:rgba(14,6,20,.55);color:var(--text);border:1px solid r
 .w{color:#fff}
 .w h4{color:#ead9f5;opacity:.9}
 .clock .date{color:#e2cdef;opacity:1}
+
+/* Games widget */
+.gameswidget .glist{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow-y:auto}
+.grow{display:flex;align-items:center;gap:8px;padding:5px 0}
+.gdot{width:10px;height:10px;border-radius:50%;flex:none}
+.gtxt{flex:1;min-width:0}.gtxt small{display:block;opacity:.85;font-size:11px;min-height:13px}
+.gname{background:none;border:0;padding:0;font-weight:600;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.gname:hover{background:none;color:#ffd9a8;text-decoration:underline}
+.gtool{padding:2px 8px;font-size:11px}
+.gnet{font-size:12px;margin:8px 0;min-height:16px}
+.gnet[data-level=great]{color:#7cf0b0}.gnet[data-level=ok]{color:#ffd25e}.gnet[data-level=poor]{color:#ffa35e}.gnet[data-level=bad]{color:#ff9a9a}
+.gadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.gadd input{flex:1 1 120px;min-width:0}.gadd small{flex:1 1 100%}

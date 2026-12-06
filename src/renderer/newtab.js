@@ -40,6 +40,30 @@ const R = {
       li.oncontextmenu = (e) => { e.preventDefault(); w.items.splice(i, 1); save(); draw(); }; $('ul', el).append(li); });
     $('input[placeholder]', el).onkeydown = (e) => { if (e.key === 'Enter' && e.target.value.trim()) { w.items.push({ t: e.target.value.trim(), d: false }); save(); draw(); } };
   },
+  games(w, el) {
+    // Built with DOM nodes only: game names come from the user. Library lives in the main process (gamelib.js).
+    const G = window.xerInternal.games, mk = (t, props = {}, ...kids) => { const n = document.createElement(t); Object.assign(n, props); kids.forEach(k => n.append(k)); return n; };
+    el.classList.add('gameswidget'); el.append(mk('h4', { textContent: 'Games' }));
+    const list = mk('div', { className: 'glist' }), add = mk('div', { className: 'gadd' }), net = mk('div', { className: 'gnet' });
+    const nm = mk('input', { placeholder: 'Game or site name', maxLength: 40 }), ur = mk('input', { placeholder: 'https://...' });
+    const addBtn = mk('button', { textContent: 'Add' }), msg = mk('small'); add.append(nm, ur, addBtn, msg); el.append(list, net, add);
+    const fmt = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+    async function load() {
+      const d = await G.list(); list.textContent = '';
+      d.games.forEach(g => {
+        const row = mk('div', { className: 'grow' }), dot = mk('i', { className: 'gdot' }); dot.style.background = g.color;
+        const open = mk('button', { className: 'gname', textContent: g.name, title: g.url, onclick: () => G.launch(g.id) });
+        const meta = mk('small', { textContent: [g.plays ? g.plays + ' play' + (g.plays > 1 ? 's' : '') : '', fmt(g.ms), d.playing.includes(g.id) ? 'playing now' : ''].filter(Boolean).join('  |  ') });
+        const test = mk('button', { className: 'gtool', textContent: 'Test', title: 'Check latency and stability to this service', onclick: async () => {
+          net.textContent = 'Testing ' + g.name + '...'; const r = await G.nettest(g.id);
+          net.textContent = r.ok ? g.name + ': ' + (r.stats.avg === null ? 'unreachable' : r.stats.avg + ' ms, jitter ' + r.stats.jitter + ' ms, loss ' + r.stats.loss + '%') + '. ' + r.verdict.text : (r.error || 'Test failed.'); net.dataset.level = r.ok ? r.verdict.level : 'bad'; } });
+        const del = mk('button', { className: 'gtool', textContent: '\u00d7', title: 'Remove from library', onclick: async () => { await G.remove(g.id); load(); } });
+        row.append(dot, mk('div', { className: 'gtxt' }, open, meta), test, del); list.append(row);
+      });
+    }
+    addBtn.onclick = async () => { const r = await G.add({ name: nm.value, url: ur.value }); msg.textContent = r.ok ? '' : r.error; msg.style.color = r.ok ? '' : '#ff9a9a'; if (r.ok) { nm.value = ur.value = ''; load(); } };
+    G.onChanged(load); load();
+  },
   stats(w, el) { el.innerHTML = '<h4>Trackers blocked</h4><div class="big">' + (S.blocked || 0) + '</div>'; },
   bookmarks(w, el) {
     el.innerHTML = '<h4>Bookmarks</h4><div class="list"></div>';

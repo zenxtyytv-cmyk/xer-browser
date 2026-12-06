@@ -1,3 +1,4 @@
-node_modules
 dist
+dist-portable/
+node_modules
 test/shot.png
