@@ -59,10 +59,10 @@ button:hover{background:#34344d}
 #suggest{position:absolute;top:80px;left:8px;right:8px;z-index:20;background:#1c1c28;border:1px solid #34344d;border-radius:10px;max-height:320px;overflow-y:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 #suggest[hidden]{display:none}
 .sug{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer}
-.sug.sel,.sug:hover{background:#262638}
+.sug.sel,.sug:hover{background:#26263a}
 .sug span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sug small{color:#9a9ab0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sug b{font-size:10px;font-weight:600;color:#7c5cff;background:#262638;border-radius:4px;padding:1px 5px;text-transform:uppercase}
+.sug b{font-size:10px;font-weight:600;color:#7c5cff;background:#26263a;border-radius:4px;padding:1px 5px;text-transform:uppercase}
 
 /* v0.5: tab context menu */
 #tabmenu{position:fixed;z-index:30;background:#1c1c28;border:1px solid #34344d;border-radius:10px;padding:4px;display:flex;flex-direction:column;min-width:200px;box-shadow:0 12px 30px rgba(0,0,0,.5)}

@@ -60,7 +60,6 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowUpgrade": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
