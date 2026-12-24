@@ -45,6 +45,7 @@ run sitepermissionslive node test/sitepermissionslive.js
 run redirectlive node test/redirectlive.js
 run zoom node test/zoom.js
 run zoomlive node test/zoomlive.js
+run tabmute node test/tabmute.js
 
 run contrast        node test/contrast.js
 run contrast-chrome node test/contrast-chrome.js

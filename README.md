@@ -16,7 +16,8 @@ A privacy-first browser built on the Chromium engine (via Electron), with Claude
 - **Proxy / VPN manager** (Settings): route traffic through any SOCKS5/HTTP proxy, including VPN-provider proxy endpoints, Tor (`socks5://127.0.0.1:9050`), or a local WireGuard/OpenVPN SOCKS port. Xer does not run VPN servers itself.
 - **Customizable dashboard**: drag-free widget layout, resize, themes, wallpaper.
 - **Local AI**: use Ollama models on-device instead of Claude (Settings > AI assistant). Replies **stream in live** as the model writes them, and Xer shows a clear error instead of hanging when Ollama is off or goes silent.
-- Tabs: double-click, right-click or Ctrl+Shift+P to pin; per-tab favicons; middle-click to close; right-click menu (Reload / Duplicate / Pin / Close / Reopen closed). URL/search bar (DuckDuckGo default).
+- Tabs: double-click, right-click or Ctrl+Shift+P to pin; per-tab favicons; middle-click to close; right-click menu (Reload / Duplicate / Mute / Pin / Close / Reopen closed). URL/search bar (DuckDuckGo default).
+- **Tab audio control**: a speaker badge appears on any tab playing sound; click it (or right-click the tab > Mute tab) to silence just that tab, and the crossed speaker brings it back. Muting survives the video pausing and resuming.
 - **Drag-and-drop tabs**: drag a tab to reorder it. Drop on the left half of another tab to go before it, the right half to go after. Dropping onto a pinned tab pins it; dropping next to a grouped tab joins the group. Your order is remembered between launches.
 - **Tab groups**: right-click a tab > *Add to new group*, then right-click the colored group chip to rename, recolor (8 colors), collapse/expand, ungroup or close the whole group. Group tabs stay side by side, links opened from a grouped tab join its group, pinned tabs can't be grouped, and groups (name, color, collapsed state) come back after a restart.
 - **Reopen closed tab** (Ctrl+Shift+T): a 25-deep memory of closed web tabs.
@@ -109,7 +110,7 @@ What it cannot do: the frame rate of a cloud-gaming stream is decided by the clo
 ## Roadmap
 Chrome Web Store installer for extensions, broader extension API coverage.
 
-Done: gamepad tester with stick-drift check, Model Hub (local AI from open models), games library, network check, performance recorder, per-site zoom, site permissions manager, HTTPS upgrade on redirects, bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle.
+Done: gamepad tester with stick-drift check, Model Hub (local AI from open models), games library, network check, performance recorder, per-site zoom, site permissions manager, HTTPS upgrade on redirects, bookmarks manager with import/export, streaming local AI replies, extension support (unpacked Chrome extensions), tabs, pinned tabs, session restore, reopen closed tab, address-bar suggestions, ad blocking (Ghostery engine + EasyList), bookmarks, history, per-site permission prompts, find-in-page, zoom, reader mode, Claude quick actions, settings page, proxy/VPN manager, local AI (Ollama), dashboard, downloads manager, Claude page actions with approval, tab groups, drag-and-drop tab reordering, Game Mode, split view, draggable split divider, multi-step action plans, sanitized reader mode, extension support, Save as PDF, clear browsing data, working DNS-over-HTTPS toggle, tab audio mute with speaker badge.
 
 ## Gamepad tester
 Settings > **Gamepad tester** shows any connected controller live: every button (with how far triggers are pulled), both sticks, and how many buttons you have tested. **Check stick drift** measures how far each stick rests from the centre and suggests a deadzone. It uses the browser's standard Gamepad API, runs entirely on your PC, and needs no extra software.
@@ -150,10 +151,11 @@ xvfb-run -a node test/sitepermissionslive.js
 xvfb-run -a node test/redirectlive.js
 node test/zoom.js
 xvfb-run -a node test/zoomlive.js
+node test/tabmute.js
 ```
 
 ## Shortcuts
-Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen closed tab, Ctrl+Tab next tab, Ctrl+L address bar, Ctrl+R reload, Ctrl+D bookmark, Ctrl+F find, Ctrl+P save as PDF, Ctrl+H history, Ctrl+J Claude, Ctrl+Shift+J downloads, Ctrl+Shift+O bookmarks, Ctrl+Shift+G Game Mode, Ctrl+Shift+S split view, Ctrl+Shift+P pin/unpin, Ctrl +/-/0 zoom (remembered per site), F12 devtools. Right-click a tab for pin / reload / duplicate / close. Drag tabs to reorder. Drag the divider between split panes to resize.
+Ctrl+T new tab, Ctrl+W close, Ctrl+Shift+T reopen closed tab, Ctrl+Tab next tab, Ctrl+L address bar, Ctrl+R reload, Ctrl+D bookmark, Ctrl+F find, Ctrl+P save as PDF, Ctrl+H history, Ctrl+J Claude, Ctrl+Shift+J downloads, Ctrl+Shift+O bookmarks, Ctrl+Shift+G Game Mode, Ctrl+Shift+S split view, Ctrl+Shift+P pin/unpin, Ctrl +/-/0 zoom (remembered per site), F12 devtools. Right-click a tab for pin / reload / duplicate / mute / close. Drag tabs to reorder. Drag the divider between split panes to resize.
 
 ## Open-source credits
 - [Electron](https://github.com/electron/electron) (MIT) and Chromium (BSD)
