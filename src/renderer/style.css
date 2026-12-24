@@ -7,6 +7,8 @@ body{background:#0b0b10;color:#e8e8f0;font:13px system-ui,sans-serif;overflow:hi
 .tab.active{background:#262638;color:#fff}
 .tab.pinned{width:40px;justify-content:center;padding:0}
 .tab.pinned span,.tab.pinned b{display:none}
+.tab.pinned b.spk{display:inline;font-size:11px}
+.tab b.spk{cursor:pointer}
 .tab.loading .fav{opacity:.4}
 .tab .fav{width:14px;height:14px;border-radius:3px;flex:none}
 .tab span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

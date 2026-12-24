@@ -33,16 +33,25 @@ xer.on('tabs', ({ tabs, activeId, blocked, groups = [], split = null }) => {
     el.className = 'tab' + (t.id === activeId ? ' active' : '') + (t.pinned ? ' pinned' : '') + (t.loading ? ' loading' : '') + (split && (t.id === split.left || t.id === split.right) ? ' insplit' : '') + (g ? ' ingroup g-' + g.color : '');
     if (t.favicon) { const img = document.createElement('img'); img.className = 'fav'; img.src = t.favicon; el.append(img); }
     const s = document.createElement('span'); s.textContent = t.title;
+    // v2.3: speaker badge on tabs making sound (or silenced ones); click to toggle mute.
+    let spk = null;
+    if (t.audible || t.muted) {
+      spk = document.createElement('b'); spk.className = 'spk';
+      spk.textContent = t.muted ? '\u{1F507}' : '\u{1F50A}';
+      spk.title = t.muted ? 'Unmute tab' : 'Mute tab';
+      spk.onclick = (e) => { e.stopPropagation(); xer.muteTab(t.id); };
+    }
     if (t.pinned) {
       const pin = document.createElement('b'); pin.textContent = '\u{1F4CC}'; pin.title = 'Unpin tab';
       pin.onclick = (e) => { e.stopPropagation(); xer.pinTab(t.id); };
       if (!t.favicon) el.append(pin);
       el.append(s);
+      if (spk) el.append(spk);
       el.title = (t.title || '') + ' (pinned: right-click to unpin)';
     } else {
       const x = document.createElement('b'); x.textContent = '\u00d7'; x.title = 'Close tab';
       x.onclick = (e) => { e.stopPropagation(); xer.closeTab(t.id); };
-      el.append(s, x);
+      if (spk) el.append(s, spk, x); else el.append(s, x);
       el.title = 'Double-click to pin';
     }
     el.onclick = () => xer.switchTab(t.id);
@@ -88,6 +97,7 @@ function tabMenu(e, t) {
   const mk = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onmousedown = (ev) => { ev.preventDefault(); hideMenu(); fn(); }; menu.append(b); };
   mk('Reload', () => { xer.switchTab(t.id); setTimeout(() => xer.reload(), 50); });
   mk('Duplicate', () => xer.duplicateTab(t.id));
+  mk(t.muted ? 'Unmute tab' : 'Mute tab', () => xer.muteTab(t.id));
   mk(t.pinned ? 'Unpin tab' : 'Pin tab', () => xer.pinTab(t.id));
   if (!t.pinned) {
     if (t.groupId == null) {

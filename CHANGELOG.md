@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+- **Tab audio control** (Firefox/Brave style): any tab that starts playing sound now shows a speaker badge in the tab strip. Click the badge (or right-click the tab > **Mute tab**) to silence that tab without touching the others; a muted tab shows a crossed speaker and **Unmute tab** brings its sound back.
+- **Muting survives pauses**: silencing a tab keeps it silent even if the video or stream pauses and later resumes, until you unmute it yourself.
+- Pinned tabs show the speaker badge too (their compact tab normally hides extra buttons), so a noisy pinned tab is just as easy to spot and silence.
+- State tracking lives in `tabmute.js` (pure logic, no new dependency) fed by Chromium's media events; closed tabs are pruned from it.
+- New tests: `test/tabmute.js` (23 checks: playback transitions, toggle/unmute, mute surviving pauses, per-tab isolation, pruning, and main/preload/renderer wiring).
+
 ## 2.2.0
 - **Gamepad tester** (Settings > Gamepad tester): plug in or wake any USB or Bluetooth controller and see it live. Shows every button you press (triggers show how far they are pulled), draws both sticks in real time, and counts which buttons you have tested so far so you can spot a dead one. Works with Xbox, PlayStation, Switch and generic pads, and notes when a pad has a non-standard layout.
 - **Stick drift check**: let go of the sticks for two seconds and it measures how far each one rests from the centre and how much it jitters. It tells you plainly whether there is no drift, a slight offset, or real drift, and suggests the deadzone to set in your games. Handy before you blame your controller (or your aim) in a cloud-gaming session.

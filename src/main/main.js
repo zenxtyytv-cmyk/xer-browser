@@ -19,6 +19,7 @@ const { PinState } = require('./pins');
 const { GroupState, COLORS: GROUP_COLORS } = require('./groups');
 const { SplitState } = require('./split');
 const { TabOrder } = require('./taborder');
+const { AudioState } = require('./tabmute');
 const readerSafe = require('./readersafe');
 const exts = require('./extensions');
 const sperm = require('./sitepermissions');
@@ -78,6 +79,7 @@ const pins = new PinState(); // pinned tab ids
 const groups = new GroupState(); // v0.7: tab groups
 const split = new SplitState(); // v1.0: split view (two tabs side by side)
 const order = new TabOrder(); // v0.8: user-controlled tab order (drag and drop)
+const audio = new AudioState(); // v2.3: which tabs are playing sound / muted
 // Final tab-bar order: pinned first, then tabs with group members kept adjacent.
 const orderedIds = () => { const all = pins.order(order.order([...tabs.keys()])); const np = all.filter(i => !pins.is(i)); return all.filter(i => pins.is(i)).concat(groups.order(np)); };
 let activeId = null;
@@ -119,7 +121,8 @@ function pushTabs() {
     tabs: orderedIds().map(id => {
       const v = tabs.get(id);
       return { id, title: v.webContents.getTitle() || 'New Tab', url: v.webContents.getURL(),
-        pinned: pins.is(id), groupId: groups.groupOf(id), favicon: favicons.get(id) || '', loading: v.webContents.isLoading() };
+        pinned: pins.is(id), groupId: groups.groupOf(id), favicon: favicons.get(id) || '', loading: v.webContents.isLoading(),
+        audible: audio.isPlaying(id), muted: audio.isMuted(id) };
     }),
     blocked: stats.blocked
   });
@@ -145,6 +148,9 @@ function newTab(url, opts = {}) {
   wc.on('page-favicon-updated', (_, urls) => {
     if (urls && urls.length) { favicons.set(id, urls[0]); pushTabs(); }
   });
+  // v2.3: tab audio indicator. Chromium tells us when a tab starts/stops making sound.
+  wc.on('media-started-playing', () => { if (audio.setPlaying(id, true)) pushTabs(); });
+  wc.on('media-paused', () => { if (audio.setPlaying(id, false)) pushTabs(); });
   // Auto-upgrade http -> https
   wc.on('did-finish-load', () => { if (gameMode && !gameCfg.hideOverlayDefault && id === activeId && /^https?:/.test(wc.getURL())) { wc.executeJavaScript(gaming.overlayScript()).catch(() => {}); } });
   wc.on('did-navigate', () => trackPlay(id));
@@ -207,7 +213,7 @@ function closeTab(id) {
   const survivor = split.remove(id);
   win.removeBrowserView(v); v.webContents.destroy(); tabs.delete(id);
   if (survivor != null && tabs.has(survivor)) { activeId = survivor; layout(); }
-  order.remove(id); pins.prune(tabs.keys()); groups.prune(tabs.keys()); favicons.delete(id);
+  order.remove(id); pins.prune(tabs.keys()); groups.prune(tabs.keys()); audio.prune(tabs.keys()); favicons.delete(id);
   if (activeId === id) {
     activeId = null;
     const after = orderedIds();
@@ -386,6 +392,14 @@ function setupIpc() {
     pushTabs(); return true;
   });
   ipcMain.handle('tab:pin', (_, id) => { if (!tabs.has(id)) return false; pins.toggle(id); if (pins.is(id)) groups.remove(id); pushTabs(); return pins.is(id); });
+  // v2.3: mute/unmute a tab (speaker badge or tab context menu). The mute survives playback
+  // pauses, so a silenced video that resumes stays silent until the user unmutes it.
+  ipcMain.handle('tab:mute', (_, id) => {
+    const v = tabs.get(id); if (!v) return false;
+    const m = audio.toggleMute(id);
+    try { v.webContents.setAudioMuted(m); } catch {}
+    pushTabs(); return m;
+  });
   // v0.7 tab groups. Pinned tabs cannot be grouped.
   ipcMain.handle('group:create', (_, ids, name, color) => {
     const valid = (Array.isArray(ids) ? ids : [ids]).filter(i => tabs.has(i) && !pins.is(i));
